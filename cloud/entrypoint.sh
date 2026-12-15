@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 027
+# Only log phase names and exit codes. Do not echo input, paths supplied by
+# users, or any environment variables; provider logs may outlive an instance.
+phase=validate
+trap 'status=$?; if (( status != 0 )); then printf "THM initialization failed: phase=%s status=%s\n" "$phase" "$status" >&2; fi' EXIT
+printf 'THM startup: entered application initialization\n' >&2
 : "${THM_UI_PASSWORD:?Set the THM_UI_PASSWORD secret before exposing the template}"
 if [[ ${#THM_UI_PASSWORD} -lt 24 || "$THM_UI_PASSWORD" =~ [[:cntrl:]] ]]; then
   echo "THM UI password must be at least 24 characters, without control characters." >&2
   exit 2
 fi
+phase=workspace
 root=/workspace/thm-kohaku
 # Only initialize this application's own named folders. Never traverse or chown
 # someone else's persisted datasets, caches or checkpoints.
@@ -19,6 +25,7 @@ for dir in "$root" "$root/datasets" "$root/output" "$root/models" "$root/cache" 
   fi
   gosu thm test -w "$dir" || { printf 'Mount must allow uid 10001 to write: %s\n' "$dir" >&2; exit 2; }
 done
+phase=paths
 for pair in datasets output data; do
   link="/opt/thm/$pair"
   if [[ ! -e "$link" && ! -L "$link" ]]; then ln -s "$root/$pair" "$link"; fi
@@ -27,4 +34,6 @@ done
 if [[ -L "$root/aitk_db.db" ]]; then echo "Refusing a symbolic-link database" >&2; exit 2; fi
 if [[ -d "$root/models" ]]; then export KOHAKU_COMFY_MODELS="$root/models"; fi
 # A dedicated volume is for one running Pod. Acquire before schema or queue writes.
+phase=services
+printf 'THM startup: validated workspace, starting services\n' >&2
 exec gosu thm flock -n "$root/.instance.lock" /bin/bash /opt/thm/cloud/start-services.sh
