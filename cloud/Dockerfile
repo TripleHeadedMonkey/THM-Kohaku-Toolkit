@@ -15,10 +15,20 @@ ENV DEBIAN_FRONTEND=noninteractive \
     TORCH_HOME=/workspace/thm-kohaku/cache/torch \
     TRITON_CACHE_DIR=/workspace/thm-kohaku/cache/triton \
     TORCHINDUCTOR_CACHE_DIR=/workspace/thm-kohaku/cache/inductor
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates git python3 python3-dev python3-venv build-essential \
-      tini gosu libgomp1 util-linux && rm -rf /var/lib/apt/lists/* \
-    && groupadd -g 10001 thm && useradd -m -u 10001 -g 10001 thm
+# Refresh the mirrors on retry; an Ubuntu security index can briefly point to
+# a package revision that has just been superseded.
+RUN set -eu; installed=0; \
+    for attempt in 1 2 3; do \
+      rm -rf /var/lib/apt/lists/*; \
+      if apt-get -o Acquire::Retries=3 -o Acquire::http::No-Cache=true update \
+        && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+          ca-certificates git python3 python3-dev python3-venv gcc g++ make libc6-dev \
+          tini gosu libgomp1 util-linux; then installed=1; break; fi; \
+      sleep "$((attempt * 3))"; \
+    done; \
+    test "$installed" = 1; \
+    rm -rf /var/lib/apt/lists/*; \
+    groupadd -g 10001 thm; useradd -m -u 10001 -g 10001 thm
 COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node_runtime /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
