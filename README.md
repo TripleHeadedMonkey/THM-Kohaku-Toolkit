@@ -4,11 +4,11 @@ An AI Toolkit-style local interface for training MOSS-Image with KohakuMossTrain
 
 ## Installation status
 
-This is a source release. The documented training workflows were verified with a configured KohakuMossTrainer checkout. A fresh upstream-only install and an automatic Windows installer have not been verified yet. Use a compatible existing trainer installation; the Toolkit does not download or overwrite the trainer automatically.
+This is a source release. Use the [THM KohakuMossTrainer fork](https://github.com/TripleHeadedMonkey/KohakuMossTrainer), pinned to [`7fa6ea4`](https://github.com/TripleHeadedMonkey/KohakuMossTrainer/tree/7fa6ea4e3791352f1de094d993e845fe3edf09d3). The original upstream repository is credited below, but it is not a substitute for the fork; the Toolkit depends on the fork's compatibility changes. Windows one-click setup is being verified separately.
 
 ## Quick start
 
-Install the native KohakuMossTrainer and its Python environment first. Set KOHAKU_MOSS_HOME to the absolute trainer directory and, if needed, KOHAKU_MOSS_PYTHON to the absolute Python executable. The trainer, model weights, and datasets are not included.
+Install the [THM fork](https://github.com/TripleHeadedMonkey/KohakuMossTrainer) at the pinned revision, following its platform instructions to create its Python environment. If that fork is already installed, reuse it. Set `KOHAKU_MOSS_HOME` to the absolute fork directory and, if needed, `KOHAKU_MOSS_PYTHON` to its Python executable. The trainer, model weights, and datasets are not bundled.
 
 From the ui directory, run npm ci, npm run update_db, then npm run build. Start the web app with npx next start --hostname 127.0.0.1 --port 8675 and the worker in another terminal with node dist/cron/worker.js. The worker can launch real training. This application is intended for a trusted local machine, not a public server.
 
