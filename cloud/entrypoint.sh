@@ -36,4 +36,15 @@ if [[ -d "$root/models" ]]; then export KOHAKU_COMFY_MODELS="$root/models"; fi
 # A dedicated volume is for one running Pod. Acquire before schema or queue writes.
 phase=services
 printf 'THM startup: validated workspace, starting services\n' >&2
-exec gosu thm flock -n "$root/.instance.lock" /bin/bash /opt/thm/cloud/start-services.sh
+exec gosu thm /bin/bash -c '
+  set -eu
+  if ! { exec 9>"$1/.instance.lock"; }; then
+    printf "THM startup failed: cannot open workspace lock\n" >&2
+    exit 73
+  fi
+  if ! flock -n 9; then
+    printf "THM startup refused: workspace is already locked\n" >&2
+    exit 75
+  fi
+  exec /bin/bash /opt/thm/cloud/start-services.sh
+' thm-lock "$root"
