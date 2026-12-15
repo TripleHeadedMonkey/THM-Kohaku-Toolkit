@@ -1,0 +1,14 @@
+{
+  "name": "THM Kohaku Toolkit \u2014 MOSS Base",
+  "imageName": "<public-linux-amd64-image>@sha256:<digest>",
+  "containerDiskInGb": 30,
+  "volumeInGb": 80,
+  "volumeMountPath": "/workspace",
+  "ports": "8080/http",
+  "env": {
+    "THM_UI_PASSWORD": "{{ RUNPOD_SECRET_THM_UI_PASSWORD }}"
+  },
+  "allowedCudaVersions": [
+    "13.0"
+  ]
+}

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 027
+: "${THM_UI_PASSWORD:?Set the THM_UI_PASSWORD secret before exposing the template}"
+if [[ ${#THM_UI_PASSWORD} -lt 24 || "$THM_UI_PASSWORD" =~ [[:cntrl:]] ]]; then
+  echo "THM UI password must be at least 24 characters, without control characters." >&2
+  exit 2
+fi
+root=/workspace/thm-kohaku
+# Only initialize this application's own named folders. Never traverse or chown
+# someone else's persisted datasets, caches or checkpoints.
+for dir in "$root" "$root/datasets" "$root/output" "$root/models" "$root/cache" "$root/data"; do
+  if [[ -L "$dir" ]]; then
+    echo "Refusing symbolic link in persistent location: $dir" >&2
+    exit 2
+  fi
+  if [[ ! -d "$dir" ]]; then
+    install -d -o thm -g thm -m 0750 "$dir"
+  fi
+  gosu thm test -w "$dir" || { printf 'Mount must allow uid 10001 to write: %s\n' "$dir" >&2; exit 2; }
+done
+for pair in datasets output data; do
+  link="/opt/thm/$pair"
+  if [[ ! -e "$link" && ! -L "$link" ]]; then ln -s "$root/$pair" "$link"; fi
+  [[ "$(readlink "$link")" == "$root/$pair" ]] || { echo "Unexpected application data path" >&2; exit 2; }
+done
+if [[ -L "$root/aitk_db.db" ]]; then echo "Refusing a symbolic-link database" >&2; exit 2; fi
+if [[ -d "$root/models" ]]; then export KOHAKU_COMFY_MODELS="$root/models"; fi
+# A dedicated volume is for one running Pod. Acquire before schema or queue writes.
+exec gosu thm flock -n "$root/.instance.lock" /bin/bash /opt/thm/cloud/start-services.sh
