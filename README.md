@@ -2,6 +2,10 @@
 
 An AI Toolkit-style local interface for training MOSS-Image with KohakuMossTrainer. The agreed MOSS Base release scope passed its verification checklist. Some setting combinations are deliberately gated. Orbit, Orbit VQ, and additional low-bit text-encoder work are deferred.
 
+## Installation status
+
+This is a source release. The documented training workflows were verified with a configured KohakuMossTrainer checkout. A fresh upstream-only install and an automatic Windows installer have not been verified yet. Use a compatible existing trainer installation; the Toolkit does not download or overwrite the trainer automatically.
+
 ## Quick start
 
 Install the native KohakuMossTrainer and its Python environment first. Set KOHAKU_MOSS_HOME to the absolute trainer directory and, if needed, KOHAKU_MOSS_PYTHON to the absolute Python executable. The trainer, model weights, and datasets are not included.
