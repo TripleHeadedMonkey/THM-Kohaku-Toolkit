@@ -20,4 +20,14 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 143' TERM INT
-wait -n "$ui_pid" "$worker_pid" "$gateway_pid"
+set +e
+wait -n -p exited "$ui_pid" "$worker_pid" "$gateway_pid"
+status=$?
+case "${exited-}" in
+  "$ui_pid") service=ui ;;
+  "$worker_pid") service=worker ;;
+  "$gateway_pid") service=gateway ;;
+  *) service=unknown ;;
+esac
+printf 'THM service exited: %s status=%s\n' "$service" "$status" >&2
+exit "$status"
