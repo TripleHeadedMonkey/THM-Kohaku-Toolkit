@@ -20,6 +20,11 @@ Use Check job settings before starting. Supported profiles include LoRA and full
 - [Architecture and extension guide](docs/EXTENDING.md)
 - [Release checklist](RELEASE_CHECKLIST.md) and [post-release backlog](POST_RELEASE_BACKLOG.md)
 
+## Tests and licensing
+
+- [Run the public Python tests](docs/TESTING.md).
+- The Toolkit’s original code uses [KohakuMoss License 1.0](LICENSE). [Licensing scope and third-party notices](LICENSING.md).
+
 ## Credits and support
 
 - Triple Headed Monkey: integration and toolkit. [Support THM Labs](https://whop.com/thm-labs/).
