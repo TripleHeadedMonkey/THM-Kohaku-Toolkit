@@ -22,6 +22,8 @@ jobs:
           export THM_UI_PASSWORD="$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
           echo "::add-mask::$THM_UI_PASSWORD"
           volume="$(mktemp -d)"
+          # Permit traversal of this disposable mount; the app creates its own private subfolder.
+          chmod 0755 "$volume"
           name=thm-kohaku-ci
           trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
           start() {
