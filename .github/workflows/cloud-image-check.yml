@@ -13,6 +13,23 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Test the gateway
         run: node --test cloud/gateway.test.mjs
+      - name: Check Runpod smoke runner without credentials or billing
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 cloud/runpod/smoke.py --template-id ci
+          python3 - <<'PY'
+          import json
+          import runpy
+          parser = runpy.run_path("cloud/runpod/smoke.py")["log_event_summary"]
+          def event(source, line):
+              return ("data:" + json.dumps({"source": source, "line": line})).encode()
+          assert parser(event("container", "THM startup: entered application initialization")) == "container reached the Toolkit entrypoint"
+          assert parser(event("container", "THM initialization failed: phase=workspace status=2 SECRET-BYTES")) == "initialization failed: phase=workspace, exit=2"
+          assert parser(event("system", "start container: exit status 1")) == "container exited: 1"
+          assert parser(event("container", "THM_UI_PASSWORD=DO-NOT-PRINT")) is None
+          assert parser(b"data:{broken-json") is None
+          PY
       - name: Build the Linux CUDA image without publishing or renting a GPU
         run: docker build --platform linux/amd64 -f cloud/Dockerfile -t thm-kohaku:ci .
       - name: Verify auth, application startup, and private queue
