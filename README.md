@@ -32,3 +32,9 @@ Use Check job settings before starting. Supported profiles include LoRA and full
 - [Ostris](https://github.com/ostris/ai-toolkit): original AI Toolkit UI and design inspiration. Its MIT license is retained in AI_TOOLKIT_LICENSE.txt.
 
 Vendored components retain their license notices and upstream source references under `backend/skins/vendor_*/`.
+
+## Cloud deployment
+
+[Sign up for Runpod via THM](https://runpod.io?ref=89cf2uc8). This is a referral link: THM may receive a reward if you sign up and make qualifying purchases. The referral is optional and separate from deploying the template.
+
+The Runpod template is not live yet. See the [cloud preview setup](https://github.com/TripleHeadedMonkey/THM-Kohaku-Toolkit/tree/cloud/runpod-preview/cloud) for status.
