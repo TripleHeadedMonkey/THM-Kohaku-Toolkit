@@ -109,6 +109,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (pod && !/^[a-z0-9-]{1,64}$/i.test(pod)) throw new Error('Invalid Pod ID');
   const origin = process.env.THM_PUBLIC_ORIGIN ||
     (pod ? 'https://' + pod + '-8080.proxy.runpod.net' : '');
+  const bind = process.env.THM_GATEWAY_BIND ?? '0.0.0.0';
+  if (bind !== '127.0.0.1' && bind !== '0.0.0.0') {
+    throw new Error('THM_GATEWAY_BIND must be 127.0.0.1 or 0.0.0.0');
+  }
   makeGateway({ password: process.env.THM_UI_PASSWORD, publicOrigin: origin })
-    .listen(8080, '0.0.0.0', () => console.log('THM authenticated gateway listening on 8080'));
+    .listen(8080, bind, () => console.log('THM authenticated gateway listening on 8080'));
 }
