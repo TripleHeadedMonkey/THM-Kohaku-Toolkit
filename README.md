@@ -2,11 +2,11 @@
 
 An AI Toolkit-style local interface for training MOSS-Image with KohakuMossTrainer. The agreed MOSS Base release scope passed its verification checklist. Some setting combinations are deliberately gated. Orbit, Orbit VQ, and additional low-bit text-encoder work are deferred.
 
-## Installation status
+## Windows setup
 
-This is a source release. Use the [THM KohakuMossTrainer fork](https://github.com/TripleHeadedMonkey/KohakuMossTrainer), pinned to [`7fa6ea4`](https://github.com/TripleHeadedMonkey/KohakuMossTrainer/tree/7fa6ea4e3791352f1de094d993e845fe3edf09d3). The original upstream repository is credited below, but it is not a substitute for the fork; the Toolkit depends on the fork's compatibility changes. Windows one-click setup is being verified separately.
+Run `Install-Toolkit.cmd` from a checkout. It installs the pinned [THM KohakuMossTrainer fork](https://github.com/TripleHeadedMonkey/KohakuMossTrainer) or reuses a compatible copy you select, then installs and builds the Toolkit. See [Windows setup and verification status](docs/INSTALL_WINDOWS.md). The original upstream repo is credited below, but it is not the installer target.
 
-## Quick start
+## Manual setup
 
 Install the [THM fork](https://github.com/TripleHeadedMonkey/KohakuMossTrainer) at the pinned revision, following its platform instructions to create its Python environment. If that fork is already installed, reuse it. Set `KOHAKU_MOSS_HOME` to the absolute fork directory and, if needed, `KOHAKU_MOSS_PYTHON` to its Python executable. The trainer, model weights, and datasets are not bundled.
 

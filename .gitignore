@@ -13,3 +13,7 @@ dist/
 /datasets/
 model_cache/
 kohaku_host_settings.json
+/toolkit-local-runtime.json
+/dependencies/
+/models/
+/.setup-cache/
