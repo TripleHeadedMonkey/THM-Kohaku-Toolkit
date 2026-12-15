@@ -75,3 +75,20 @@ jobs:
           start
           await_ui
           sudo test -e "$volume/thm-kohaku/datasets/ci-synthetic-marker"
+          docker rm -f "$name"
+          docker run -d --name "$name" -p 127.0.0.1:18080:8080 \
+            -e THM_UI_PASSWORD -e THM_GATEWAY_BIND=127.0.0.1 \
+            --mount "type=bind,source=$volume,target=/workspace" thm-kohaku:ci
+          inside=0
+          for i in {1..40}; do
+            if docker exec "$name" node -e 'fetch("http://127.0.0.1:8080/healthz").then(r=>r.text()).then(s=>{if(s.trim()!=="THM gateway alive")process.exit(1)}).catch(()=>process.exit(1))'; then
+              inside=1
+              break
+            fi
+            sleep 2
+          done
+          test "$inside" -eq 1
+          if curl -sS --max-time 3 -o /dev/null http://127.0.0.1:18080/healthz; then
+            echo 'Loopback gateway was reachable through the published Docker port'
+            exit 1
+          fi
