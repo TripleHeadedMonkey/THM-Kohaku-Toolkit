@@ -1,0 +1,5 @@
+{
+  "revision": "512459554fec9f66efc3cad148b54cdebd530e98",
+  "upstream_sha256": "5580d71a880d7bee85fafe46dbf7e394076d4a4ec03542b8b9981b64b1cc3198",
+  "adaptation": "Non-fused FP32 only, reused ConvRot rotation and portable upstream row quantizer, strict deterministic checkpoint restore"
+}

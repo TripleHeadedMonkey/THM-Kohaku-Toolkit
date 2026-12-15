@@ -1,0 +1,33 @@
+# Extending THM Kohaku Toolkit
+
+## Follow a job through the app
+
+1. The editor lives in `ui/src/app/jobs/new/`. `jobConfig.ts` owns the shape and defaults; `SimpleJob.tsx` and `KohakuOptions.tsx` expose user controls. Include a tooltip, scope, and an unambiguous default. Use separate values when formats differ (for example prepared W4A8 versus scalar UIntX).
+2. The inspect API in `ui/src/app/api/kohaku/inspect/` calls `backend/inspect_job.py`. `backend/aitk_bridge.py` translates job JSON into a native settings draft and compatibility flags. Put eligibility checks here. Reject unsupported combinations with a reason rather than silently discarding a setting or substituting a different one.
+3. `ui/cron/` owns queueing and starts an isolated worker. `backend/ui_launcher.py` loads the claimed job, checks the draft, and selects the checkpoint. `backend/engines/kohaku.py` calls the native Kohaku runtime. Keep host executable paths out of job JSON.
+4. Put small adapters in `backend/skins/` and engine-specific plumbing in `backend/engines/`. Use the explicit registries in `backend/plugins.py` or `backend/core/registry.py` where the caller uses one. These are code-level extension points, not arbitrary executable plugins loaded from YAML. Reuse native callbacks, quantization, and streaming where possible. Wrap temporary hooks in a context manager and restore them even on exceptions.
+5. If a feature changes weight layout, optimizer state, data order, or effective training behavior, add a compatibility key in `backend/skins/resume_recipe.py`. Test that an incompatible checkpoint is rejected and that preview-only edits do not invalidate training state.
+
+## Pick the nearest example
+
+| Change | Start here | What to prove |
+| --- | --- | --- |
+| New loss or timestep weighting | `skins/aitk_x0_loss.py`, `skins/aitk_stock_weighting.py`, `engines/compat_contexts.py` | Reference values and gradients; a nonzero contribution; resume. |
+| New optimizer or update mode | `skins/aitk_extra_optimizers.py`, `skins/optimizer_resume_identity.py`, `skins/automagic_experiment_backward.py` | Exactly one update per step; preserved state; matching next update after restart. |
+| New frozen weight format | `engines/stock_uintx.py`, `skins/stock_uintx_weights.py`, `skins/stock_uintx_ring.py` | Packed round-trip, gradient flow, bounded streaming, format-specific checkpoint identity. |
+| Dataset, caption, or mask behaviour | `skins/dataset_resolutions.py`, `skins/caption_orientation.py`, `skins/external_masks.py`, `skins/mask_blur.py` | Same behaviour through caching and resume; do not alter raw references or preview prompts. |
+| Preview or resume controls | `skins/preview_resume.py`, `skins/resume_lr.py`, `ui/src/app/jobs/new/ResumeTrainingControls.tsx` | Saved edits are used; allowed overrides preserve the optimizer. |
+
+Backend example paths in this table are relative to `backend/`.
+
+## Run a change safely
+
+- Run `npx tsc --noEmit --incremental false` from `ui` before packaging. The build configuration alone is not a type check.
+- Write a deterministic CPU test against the native/reference calculation. Exercise the first checkpoint that could reveal state corruption, not just the first batch.
+- Use `backend/isolated_profile_acceptance.py` with a synthetic job JSON, a scratch directory, and a new label. Start with `--dry-run`; a GPU test adds `--gpu-uuid` and can add `--pause-step`. Keep assets used by the fixture under scratch as required by that harness. Never point a fixture at the live queue or a personal dataset.
+- For a UI change, verify save and reopen. For a training change, verify first update, checkpoint restart, optimizer state, and a usable export. Test materially different paths directly and label shared-path coverage rather than claiming you tested every combination.
+- Add the result and constraints to the release checklist or capabilities document. Keep logs and checkpoints out of source control.
+
+## Host configuration
+
+`KOHAKU_MOSS_HOME` selects the trainer checkout and `KOHAKU_MOSS_PYTHON` optionally selects its interpreter. Keep paths, assets, and output directories local. Start the web app on loopback unless you are responsible for securing a separate deployment. Jobs can run code through the native trainer and are not designed for untrusted multi-user operation.

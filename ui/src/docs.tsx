@@ -1,0 +1,599 @@
+import React from 'react';
+import { ConfigDoc } from '@/types';
+import { IoFlaskSharp } from 'react-icons/io5';
+
+const docs: { [key: string]: ConfigDoc } = {
+  'config.name': {
+    title: 'Training Name',
+    description: (
+      <>
+        The name of the training job. This name will be used to identify the job in the system and will the the filename
+        of the final model. It must be unique and can only contain alphanumeric characters, underscores, and dashes. No
+        spaces or special characters are allowed.
+      </>
+    ),
+  },
+  gpuids: {
+    title: 'GPU ID',
+    description: (
+      <>
+        This is the GPU that will be used for training. Only one GPU can be used per job at a time via the UI currently.
+        However, you can start multiple jobs in parallel, each using a different GPU.
+      </>
+    ),
+  },
+  'config.process[0].trigger_word': {
+    title: 'Trigger Word',
+    description: (
+      <>
+        Optional: This will be the word or token used to trigger your concept or character.
+        <br />
+        <br />
+        When using a trigger word, If your captions do not contain the trigger word, it will be added automatically the
+        beginning of the caption. If you do not have captions, the caption will become just the trigger word. If you
+        want to have variable trigger words in your captions to put it in different spots, you can use the{' '}
+        <code>{'[trigger]'}</code> placeholder in your captions. This will be automatically replaced with your trigger
+        word.
+        <br />
+        <br />
+        Trigger words will not automatically be added to your test prompts, so you will need to either add your trigger
+        word manually or use the
+        <code>{'[trigger]'}</code> placeholder in your test prompts as well.
+      </>
+    ),
+  },
+  'config.process[0].model.name_or_path': {
+    title: 'Name or Path',
+    description: (
+      <>
+        The name of a diffusers repo on Huggingface or the local path to the base model you want to train from. The
+        folder needs to be in diffusers format for most models. For some models, such as SDXL and SD1, you can put the
+        path to an all in one safetensors checkpoint here.
+      </>
+    ),
+  },
+  'datasets.control_path': {
+    title: 'Control Dataset',
+    description: (
+      <>
+        The control dataset needs to have files that match the filenames of your training dataset. They should be
+        matching file pairs. These images are fed as control/input images during training. The control images will be
+        resized to match the training images.
+      </>
+    ),
+  },
+  'datasets.multi_control_paths': {
+    title: 'Multi Control Dataset',
+    description: (
+      <>
+        The control dataset needs to have files that match the filenames of your training dataset. They should be
+        matching file pairs. These images are fed as control/input images during training.
+        <br />
+        <br />
+        For multi control datasets, the controls will all be applied in the order they are listed. If the model does not
+        require the images to be the same aspect ratios, such as with Qwen/Qwen-Image-Edit-2509, then the control images
+        do not need to match the aspect size or aspect ratio of the target image and they will be automatically resized
+        to the ideal resolutions for the model / target images.
+      </>
+    ),
+  },
+  'datasets.num_frames': {
+    title: 'Number of Frames',
+    description: (
+      <>
+        This sets the number of frames to shrink videos to for a video dataset. If this dataset is images, set this to 1
+        for one frame. If your dataset is only videos, frames will be extracted evenly spaced from the videos in the
+        dataset.
+        <br />
+        <br />
+        It is best to trim your videos to the proper length before training. Wan is 16 frames a second. Doing 81 frames
+        will result in a 5 second video. So you would want all of your videos trimmed to around 5 seconds for best
+        results.
+        <br />
+        <br />
+        Example: Setting this to 81 and having 2 videos in your dataset, one is 2 seconds and one is 90 seconds long,
+        will result in 81 evenly spaced frames for each video making the 2 second video appear slow and the 90second
+        video appear very fast.
+      </>
+    ),
+  },
+  'datasets.do_i2v': {
+    title: 'Do I2V',
+    description: (
+      <>
+        For video models that can handle both I2V (Image to Video) and T2V (Text to Video), this option sets this
+        dataset to be trained as an I2V dataset. This means that the first frame will be extracted from the video and
+        used as the start image for the video. If this option is not set, the dataset will be treated as a T2V dataset.
+      </>
+    ),
+  },
+  'datasets.do_audio': {
+    title: 'Do Audio',
+    description: (
+      <>
+        For models that support audio with video, this option will load the audio from the video and resize it to match
+        the video sequence. Since the video is automatically resized, the audio may drop or raise in pitch to match the new
+        speed of the video. It is important to prep your dataset to have the proper length before training.
+      </>
+    ),
+  },
+  'datasets.audio_normalize': {
+    title: 'Audio Normalize',
+    description: (
+      <>
+        When loading audio, this will normalize the audio volume to the max peaks. Useful if your dataset has varying audio
+        volumes. Warning, do not use if you have clips with full silence you want to keep, as it will raise the volume of those clips.
+      </>
+    ),
+  },
+  'datasets.audio_preserve_pitch': {
+    title: 'Audio Preserve Pitch',
+    description: (
+      <>
+        When loading audio to match the number of frames requested, this option will preserve the pitch of the audio if
+        the length does not match training target. It is recommended to have a dataset that matches your target length,
+        as this option can add sound distortions. 
+      </>
+    ),
+  },
+  'train.audio_loss_multiplier': {
+    title: 'Audio Loss Multiplier',
+    description: (
+      <>
+        When training audio and video, sometimes the video loss is so great that it outweights the audio loss, causing
+        the audio to become distorted. If you are noticing this happen, you can increase the audio loss multiplier to
+        give more weight to the audio loss. You could try something like 2.0, 10.0 etc. Warning, setting this too high
+        could overfit and damage the model.
+      </>
+    ),
+  },
+  'datasets.flip': {
+    title: 'Flip X and Flip Y',
+    description: (
+      <>
+        You can augment your dataset on the fly by flipping the x (horizontal) and/or y (vertical) axis. Flipping a
+        single axis will effectively double your dataset. It will result it training on normal images, and the flipped
+        versions of the images. Use flips deliberately: lettering, asymmetric features and upright scenes can change
+        meaning when flipped.
+        <br />
+        <br />
+        Official MOSS Edit flips the target only; raw references keep their original orientation. The optional caption
+        switches affect flipped training targets only, not source files or preview prompts. Quoted text, including speech bubbles, keeps its spelling and gets an orientation word before the quote (such as backwards for a horizontal flip). The “upside down” label is
+        added only on vertical flips and is best used when that orientation is meaningful for your dataset.
+      </>
+    ),
+  },
+  'train.unload_text_encoder': {
+    title: 'Unload Text Encoder',
+    description: (
+      <>
+        In ordinary MOSS, unload without caching uses only the job trigger or blank. Enable caching as well to prefill
+        fixed dataset captions. Official MOSS Edit releases both frozen encoders only after caching fixed
+        reference-conditioned captions; this mode needs sampling disabled, fixed control folders and zero workers.
+      </>
+    ),
+  },
+  'moss.text_encoder_quantization': {
+    title: 'Text Encoder Quantization',
+    description: (
+      <>
+        For the highest-fidelity cache, use BF16 text-encoder weights with quantization set to None.
+        Choose lower precision when RAM or VRAM is tight, cache generation is faster on your hardware, or
+        you are testing a different conditioning setup. Lower precision can change the stored embeddings.
+        None does not convert a pre-quantized file back to BF16.
+      </>
+    ),
+  },
+  'moss.target_prediction_std': {
+    title: 'Target prediction standard deviation',
+    description: <>Adds a penalty when the spread of the model's prediction differs from your chosen value.
+      Use with unmasked MOSS Base BF16 MSE adapter training, Linear timestep sampling,
+      batch and accumulation one, and no other auxiliary losses.</>,
+  },
+  'moss.cache_text_embeddings': {
+    title: 'Cache Text Embeddings',
+    description: (
+      <>
+        Saves the frozen encoder's outputs so training can reuse them. Caching alone does not unload the encoder.
+        In supported jobs, enable encoder release separately to free its memory after the required embeddings are ready.
+      </>
+    ),
+  },
+  'train.cache_text_embeddings': {
+    title: 'Cache Text Embeddings',
+    description: (
+      <>
+        <small>(experimental)</small>
+        <br />
+        Caching text embeddings will process and cache all the text embeddings from the text encoder to the disk. The
+        text encoder will be unloaded from the GPU. This does not work with things that dynamically change the prompt
+        such as trigger words, caption dropout, etc.
+      </>
+    ),
+  },
+  'model.multistage': {
+    title: 'Stages to Train',
+    description: (
+      <>
+        Some models have multi stage networks that are trained and used separately in the denoising process. Most
+        common, is to have 2 stages. One for high noise and one for low noise. You can choose to train both stages at
+        once or train them separately. If trained at the same time, The trainer will alternate between training each
+        model every so many steps and will output 2 different LoRAs. If you choose to train only one stage, the trainer
+        will only train that stage and output a single LoRA.
+      </>
+    ),
+  },
+  'train.switch_boundary_every': {
+    title: 'Switch Boundary Every',
+    description: (
+      <>
+        When training a model with multiple stages, this setting controls how often the trainer will switch between
+        training each stage.
+        <br />
+        <br />
+        For low vram settings, the model not being trained will be unloaded from the gpu to save memory. This takes some
+        time to do, so it is recommended to alternate less often when using low vram. A setting like 10 or 20 is
+        recommended for low vram settings.
+        <br />
+        <br />
+        The swap happens at the batch level, meaning it will swap between a gradient accumulation steps. To train both
+        stages in a single step, set them to switch every 1 step and set gradient accumulation to 2.
+      </>
+    ),
+  },
+  'train.force_first_sample': {
+    title: 'Force First Sample',
+    description: (
+      <>
+        This option will force the trainer to generate samples when it starts. The trainer will normally only generate a
+        first sample when nothing has been trained yet, but will not do a first sample when resuming from an existing
+        checkpoint. This option forces a first sample every time the trainer is started. This can be useful if you have
+        changed sample prompts and want to see the new prompts right away.
+      </>
+    ),
+  },
+  'model.layer_offloading': {
+    title: (
+      <>
+        Layer Offloading{' '}
+        <span className="text-yellow-500">
+          ( <IoFlaskSharp className="inline text-yellow-500" name="Experimental" /> Experimental)
+        </span>
+      </>
+    ),
+    description: (
+      <>
+        This is an experimental feature based on{' '}
+        <a className="text-blue-500" href="https://github.com/lodestone-rock/RamTorch" target="_blank">
+          RamTorch
+        </a>
+        . This feature is early and will have many updates and changes, so be aware it may not work consistently from
+        one update to the next. It will also only work with certain models.
+        <br />
+        <br />
+        Layer Offloading uses the CPU RAM instead of the GPU ram to hold most of the model weights. This allows training
+        a much larger model on a smaller GPU, assuming you have enough CPU RAM. This is slower than training on pure GPU
+        RAM, but CPU RAM is cheaper and upgradeable. You will still need GPU RAM to hold the optimizer states and LoRA
+        weights, so a larger card is usually still needed.
+        <br />
+        <br />
+        You can also select the percentage of the layers to offload. It is generally best to offload as few as possible
+        (close to 0%) for best performance, but you can offload more if you need the memory.
+      </>
+    ),
+  },
+  'model.qie.match_target_res': {
+    title: 'Match Target Res',
+    description: (
+      <>
+        This setting will make the control images match the resolution of the target image. The official inference
+        example for Qwen-Image-Edit-2509 feeds the control image is at 1MP resolution, no matter what size you are
+        generating. Doing this makes training at lower res difficult because 1MP control images are fed in despite how
+        large your target image is. Match Target Res will match the resolution of your target to feed in the control
+        images allowing you to use less VRAM when training with smaller resolutions. You can still use different aspect
+        ratios, the image will just be resizes to match the amount of pixels in the target image.
+      </>
+    ),
+  },
+  'train.diff_output_preservation': {
+    title: 'Differential Output Preservation',
+    description: (
+      <>
+        Differential Output Preservation (DOP) is a technique to help preserve class of the trained concept during
+        training. For this, you must have a trigger word set to differentiate your concept from its class. For instance,
+        You may be training a woman named Alice. Your trigger word may be "Alice". The class is "woman", since Alice is
+        a woman. We want to teach the model to remember what it knows about the class "woman" while teaching it what is
+        different about Alice. During training, the trainer will make a prediction with your LoRA bypassed and your
+        trigger word in the prompt replaced with the class word. Making "photo of Alice" become "photo of woman". This
+        prediction is called the prior prediction. Each step, we will do the normal training step, but also do another
+        step with this prior prediction and the class prompt in order to teach our LoRA to preserve the knowledge of the
+        class. This should not only improve the performance of your trained concept, but also allow you to do things
+        like "Alice standing next to a woman" and not make both of the people look like Alice.
+      </>
+    ),
+  },
+  'train.blank_prompt_preservation': {
+    title: 'Blank Prompt Preservation',
+    description: (
+      <>
+        Blank Prompt Preservation (BPP) is a technique to help preserve the current models knowledge when unprompted.
+        This will not only help the model become more flexible, but will also help the quality of your concept during
+        inference, especially when a model uses CFG (Classifier Free Guidance) on inference. At each step during
+        training, a prior prediction is made with a blank prompt and with the LoRA disabled. This prediction is then
+        used as a target on an additional training step with a blank prompt, to preserve the model's knowledge when no
+        prompt is given. This helps the model to not overfit to the prompt and retain its generalization capabilities.
+      </>
+    ),
+  },
+  'train.do_differential_guidance': {
+    title: 'Differential Guidance',
+    description: (
+      <>
+        Differential Guidance will amplify the difference of the model prediction and the target during training to make
+        a new target. Differential Guidance Scale will be the multiplier for the difference. This is still experimental,
+        but in my tests, it makes the model train faster, and learns details better in every scenario I have tried with
+        it.
+        <br />
+        <br />
+        The idea is that normal training inches closer to the target but never actually gets there, because it is
+        limited by the learning rate. With differential guidance, we amplify the difference for a new target beyond the
+        actual target, this would make the model learn to hit or overshoot the target instead of falling short.
+        <br />
+        <br />
+        <p>Differential guidance compares the model’s predictions with and without the selected guidance condition.</p>
+      </>
+    ),
+  },
+  'train.zimage_bootstrap_enabled': {
+    title: 'Z-Image I2L Boost',
+    description: (
+      <>
+        Enables a Z-Image warm-start phase intended for Image-to-LoRA (I2L) boost workflows. This setting is intended
+        for the new Z-Image Turbo + I2L boost presets and should be used only when you want an early-step boost before
+        conventional training behavior.
+      </>
+    ),
+  },
+  'train.zimage_bootstrap_steps': {
+    title: 'Z-Image Boost Steps',
+    description: (
+      <>
+        Number of early training steps reserved for I2L boost behavior before fully switching to standard training. A
+        smaller value gives a gentle warm start; larger values keep the boost active longer.
+      </>
+    ),
+  },
+  'train.zimage_bootstrap_decay': {
+    title: 'Z-Image Boost Decay',
+    description: (
+      <>
+        Controls how quickly the boost effect fades out over boost steps. Linear is a safe default. Cosine is smoother
+        near the end, and exponential drops the boost more aggressively.
+      </>
+    ),
+  },
+  'train.zimage_bootstrap_loss_weight': {
+    title: 'Z-Image Boost Loss Weight',
+    description: (
+      <>
+        Strength multiplier for boost-phase loss contribution. Increase carefully if you want stronger early guidance,
+        and reduce it if the model appears over-biased by the boost phase.
+      </>
+    ),
+  },
+  'train.zimage_init_lora_path': {
+    title: 'Z-Image Init LoRA Path',
+    description: (
+      <>
+        Optional path to a LoRA used as initialization for the boost workflow. When provided, the trainer can use this
+        as a starting point before normal training proceeds.
+      </>
+    ),
+  },
+  'train.zimage_init_lora_scale': {
+    title: 'Z-Image Init LoRA Scale',
+    description: (
+      <>
+        Strength applied when blending i2L LoRA into the trainable network at startup. 1.0 applies the full i2L LoRA,
+        while lower values soften the initial impact to avoid overpowering early training.
+      </>
+    ),
+  },
+  'train.zimage_init_strategy': {
+    title: 'Z-Image Init Strategy',
+    description: (
+      <>
+        Selects how initialization LoRA weights are applied. Copy fully replaces matching weights, merge adds deltas,
+        and interpolate blends current and initialization weights.
+      </>
+    ),
+  },
+  'train.zimage_i2l_only': {
+    title: 'Z-Image I2L Only',
+    description: (
+      <>
+        Runs only the I2L process for this training run and skips the conventional follow-up training phase. Use this
+        when you want a pure Image-to-LoRA initialization style run.
+      </>
+    ),
+  },
+  'train.zimage_i2l_model_name_or_path': {
+    title: 'Z-Image I2L Model',
+    description: (
+      <>
+        Hugging Face model id (or local path) for the Image-to-LoRA generator model. Default is
+        <code>DiffSynth-Studio/Z-Image-i2L</code>.
+      </>
+    ),
+  },
+  'train.zimage_i2l_image_paths': {
+    title: 'Z-Image I2L Image Paths',
+    description: (
+      <>
+        Optional explicit image path list used for I2L generation. If unset, trainer will auto-select images from the
+        loaded datasets.
+      </>
+    ),
+  },
+  'train.zimage_i2l_dataset_path': {
+    title: 'Z-Image I2L Dataset Path',
+    description: (
+      <>
+        Optional dedicated folder for I2L image inputs (used before normal training begins). When set, trainer will use
+        up to <code>train.zimage_i2l_max_images</code> images from this folder.
+      </>
+    ),
+  },
+  'train.zimage_i2l_max_images': {
+    title: 'Z-Image I2L Max Images',
+    description: (
+      <>
+        Maximum number of input images used for I2L generation per run (capped at 6).
+      </>
+    ),
+  },
+  'train.zimage_i2l_image_select_seed': {
+    title: 'Z-Image I2L Image Select Seed',
+    description: (
+      <>
+        Optional seed for selecting fallback I2L images from the main training dataset when no dedicated I2L dataset
+        path or explicit image list is provided. Leave unset for random selection each run.
+      </>
+    ),
+  },
+  'train.zimage_i2l_device': {
+    title: 'Z-Image I2L Device',
+    description: (
+      <>
+        Device used for I2L generation runtime. Default is <code>cpu</code> to avoid VRAM spikes before training
+        begins. Set to <code>cuda</code> only if you have enough headroom.
+      </>
+    ),
+  },
+  'train.zimage_i2l_vram_limit_gb': {
+    title: 'Z-Image I2L VRAM Limit (GB)',
+    description: (
+      <>
+        Optional VRAM cap passed to DiffSynth <code>ZImagePipeline.from_pretrained(...)</code>. Set this when running
+        I2L on <code>cuda</code> to reduce peak memory during model load. Leave unset to use DiffSynth defaults.
+      </>
+    ),
+  },
+  'train.zimage_i2l_offload_mode': {
+    title: 'Z-Image I2L Offload Mode',
+    description: (
+      <>
+        Controls where DiffSynth keeps offloaded weights during I2L bootstrap. Use <code>cpu</code> for balanced speed,
+        or <code>disk</code> for the lowest VRAM usage (slower, but often more stable on 24GB cards).
+      </>
+    ),
+  },
+  'train.zimage_i2l_output_path': {
+    title: 'Z-Image I2L Output Path',
+    description: (
+      <>
+        Optional output path for generated I2L LoRA safetensors. If unset, the trainer writes to
+        <code>output/.../i2l/zimage_i2l_generated.safetensors</code>.
+      </>
+    ),
+  },
+  'datasets.network_weight': {
+    title: 'LoRA Network Weight',
+    description: (
+      <>Scales the LoRA output for images from this dataset, not the loss. Use 1 for normal strength.
+        Non-default values require an ordinary LoRA job with accumulation set to 1 and no auxiliary objectives.
+        Mixed weights are supported in a packed batch. Zero is supported only in the packed profile.</>
+    ),
+  },
+  'train.reg_weight': {
+    title: 'Regularization Weight',
+    description: (
+      <>Weights ordinary regularization samples and does not prepend the job trigger to them.
+        Accumulation must be 1. Batch size can exceed 1 only with alternating regularization. This is separate
+        from matching the base-model prediction.</>
+    ),
+  },
+  'train.reg_batch_schedule': {
+    title: 'Regularization Batch Schedule',
+    description: (
+      <>Alternate main and regularization batches on the AI Toolkit cadence rather than mixing their rows.
+        Use at least one main and one regularization folder, loader workers 0, and accumulation 1.
+        Scheduled save and sample boundaries use the main data.</>
+    ),
+  },
+  'network.dropout': {
+    title: 'LoRA Activation Dropout',
+    description: (
+      <>Randomly drop intermediate LoRA activations during training, after the down projection.
+        This is independent of caption dropout and does not affect previews. Use 0 to disable it.
+        Currently limited to ordinary BF16 transformer-only LoRA.</>
+    ),
+  },
+  'network.pretrained_lora_path': {
+    title: 'Pretrained MOSS LoRA',
+    description: (
+      <>Use a matching plain MOSS LoRA safetensors export to initialize a fresh run. The module names, ranks
+        and alpha must match. An existing run checkpoint takes precedence. This does not import optimizer state.</>
+    ),
+  },
+  'train.inverted_mask_prior': {
+    title: 'Preserve Outside Dataset Masks',
+    description: (
+      <>Match the frozen base prediction outside file or alpha masks. Use a positive dataset mask floor,
+        MSE, batch and accumulation of 1, and no additional weighting or preservation options.
+        This is separate from Kohaku's native region-mask prior.</>
+    ),
+  },
+  'datasets.prior_reg': {
+    title: 'Prior Regularization',
+    description: (
+      <>If any image in the batch uses prior regularization, the batch trains toward frozen base-model predictions
+        on the same noisy inputs and captions. Accumulation must be 1, without other preservation losses, fused
+        optimization or an active resolution schedule.</>
+    ),
+  },
+  'datasets.live_tags': {
+    title: 'Live Tag Operations',
+    description: (
+      <>Only use these controls for comma-separated tags. Tag dropout keeps the requested prefix before removing other
+        tags, then shuffling runs if enabled. Options require text-embedding caching off and loader workers set to zero.
+        These controls are separate from dropping an entire caption.</>
+    ),
+  },
+  'datasets.external_mask': {
+    title: 'External Mask Folder',
+    description: (
+      <>Use a folder of masks named after the training images (matching stem). Images without a matching mask
+        use uniform weights. Image alpha is an alternative to a folder; images in that source must contain alpha.
+        Dataset masks require ordinary training with no flips, no extra losses,
+        and loader workers set to 0.</>
+    ),
+  },
+  'datasets.loss_multiplier': {
+    title: 'Dataset Loss Multiplier',
+    description: (
+      <>Scales each image’s contribution to the training loss, not the LoRA output. Use 1 for normal weighting.
+        File and alpha dataset masks are supported. Native region masks, additional losses and fused optimizers are not.</>
+    ),
+  },
+  'dataset.num_repeats': {
+    title: 'Num Repeats',
+    description: (
+      <>
+        Number of Repeats will allow you to repeate the items in a dataset multiple times. This is useful when you are using multiple
+        datasets and want to balance the number of samples from each dataset. For instance, if you have a small dataset of 10 images 
+        and a large dataset of 100 images, you can set the small dataset to have 10 repeats to effectively make it 100 images, making
+        the two datasets occour equally during training.
+      </>
+    ),
+  },
+};
+
+export const getDoc = (key: string | null | undefined): ConfigDoc | null => {
+  if (key && key in docs) {
+    return docs[key];
+  }
+  return null;
+};
+
+export default docs;

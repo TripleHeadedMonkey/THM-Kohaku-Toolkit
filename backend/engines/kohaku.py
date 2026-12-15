@@ -1,0 +1,161 @@
+"""Kohaku MOSS adapter: native capability discovery, validation and execution."""
+from contextlib import contextmanager
+import runpy
+from pathlib import Path
+
+from engines.native_location import native_script
+
+
+class KohakuMossEngine:
+    id = 'kohaku_moss'
+
+    def __init__(self, progress_store=None):
+        self.progress_store = progress_store
+
+    def capabilities(self):
+        import skins.aitk_extra_optimizers
+        from kohakumoss.diffusion.timestep import TIMESTEPS
+        from kohakumoss.training.optim.optimizers.factory import OPTIMIZERS
+        from kohakumoss.training.knobs import KNOWN
+        return {'id': self.id, 'optimizers': sorted(OPTIMIZERS.names()),
+                'timesteps': sorted(TIMESTEPS.names()), 'settings': sorted(KNOWN),
+                'execution': False}
+
+    def validate(self, settings):
+        import skins.caption_fallback  # Register the optional skin-specific caption template.
+        import skins.aitk_image_manifest  # Register the AI Toolkit JSON source.
+        import skins.caption_source  # Register explicit sidecar extensions.
+        import skins.flip_source  # Register AI Toolkit-style folder flip variants.
+        import skins.priority_fallback_source  # Register pre-planning structured caption fallback.
+        import skins.paired_caption_source  # Register paired instruction extensions.
+        import skins.aitk_moss_control_folder  # Register official AITK MOSS control-folder inputs.
+        import skins.aitk_adam  # Register the classic coupled-decay variants.
+        import skins.aitk_prodigy  # Register forwarding for Prodigy configuration.
+        import skins.aitk_extra_optimizers  # Register other installed stock optimizers.
+        import skins.aitk_pseudo_huber  # Register the compatible AI Toolkit loss.
+        import skins.lr_schedules  # Register skin-specific schedules with Kohaku's scheduler.
+        import skins.timesteps  # Register additional timestep sampling modes.
+        import skins.aitk_stock_weighting  # Register the explicit stock timestep curves.
+        import skins.dataset_resolutions  # Register per-dataset resolution planning.
+        from kohakumoss.training.knobs import KNOWN, check
+        if not isinstance(settings, dict):
+            return {'ok': False, 'errors': ['Settings must be a JSON object']}
+        if settings.get('OPTIMIZER')=='adafactor_bf16_full':
+            from skins.full_base_adafactor import register
+            register()
+        bad = sorted(set(settings) - KNOWN)
+        if bad: return {'ok': False, 'errors': ['Unknown Kohaku settings: ' + ', '.join(bad)]}
+        try:
+            g = runpy.run_path(str(native_script('train/moss.py')), run_name='kohaku_toolkit_validation')
+            g.update(settings)
+            check(g)
+            return {'ok': True, 'errors': []}
+        except SystemExit as exc:
+            return {'ok': False, 'errors': [str(exc)]}
+        except (ValueError, TypeError, KeyError, OSError) as exc:
+            return {'ok': False, 'errors': [f'{type(exc).__name__}: {exc}']}
+
+    @contextmanager
+    def validation_scope(self, compat):
+        from engines.portable_fp8 import portable_fp8
+        from skins.external_masks import validate_dataset_mask_sources
+        with portable_fp8(compat.get('portable_fp8', False)), validate_dataset_mask_sources(compat.get('external_mask_policies'), compat.get('inverted_mask_prior', False)):
+            yield
+
+    @staticmethod
+    def caption_policy_problems(compat):
+        from kohakumoss_data.dataset import MossDataset
+        needed = (
+            ('worker_caption_policy', 'occurrence_caption'),
+            ('caption_priority_dataset_triggers', 'priority_variants'),
+        )
+        errors=[f'MOSS caption compatibility requires the native trainer hook {method}'
+                for option,method in needed if compat.get(option) and not hasattr(MossDataset, method)]
+        if any(not Path(p).is_file() for row in (compat.get('official_moss_edit_preview') or ()) for p in row):
+            errors.append('Each official MOSS edit preview reference must be an existing image file')
+        return errors
+
+    @staticmethod
+    def check_prepared_quantized_assets(settings, compat):
+        if compat.get('w4_transformer') or compat.get('w4_text'):
+            from engines.convrot import has_w4a8
+            if compat.get('w4_transformer') and not has_w4a8(settings.get('WEIGHTS', '')):
+                raise ValueError('The 4-bit transformer option requires an existing W4A8 model file')
+            if compat.get('w4_text') and not has_w4a8(settings.get('TEXT_ENCODER', '')):
+                raise ValueError('The 4-bit text option requires an existing W4A8 encoder file')
+        if compat.get('convrot_text'):
+            from engines.convrot import has_convrot
+            if not has_convrot(settings.get('TEXT_ENCODER', '')):
+                raise ValueError('The selected text encoder is not an existing ConvRot INT8 file')
+
+    def preflight(self, request):
+        """Validate the translated plan under the same compatibility scope as launch."""
+        compat = request.get('compat', {})
+        problems = self.caption_policy_problems(compat)
+        if problems:
+            return {'ok': False, 'errors': problems}
+        from engines.aitk_asset_resolver import resolve_assets
+        try:
+            settings=resolve_assets(request.get('settings') or {},compat)
+            self.check_prepared_quantized_assets(settings, compat)
+            if compat.get('full_base_adafactor'):
+                from skins.full_base_adafactor import file_budget
+                file_budget(settings)
+        except (ValueError,OSError) as exc:
+            return {'ok':False,'errors':[str(exc)]}
+        with self.validation_scope(compat):
+            return self.validate(settings)
+
+    def execute(self, request):
+        from engines.stock_uintx import stock_uintx
+        compat = request.get('compat', {})
+        with self.validation_scope(compat), stock_uintx(compat.get('stock_uintx_bits')):
+            return self._execute(request)
+
+    def _execute(self, request):
+        """Execute one already-claimed job in an isolated single-GPU worker process."""
+        from kohakumoss.training import entry
+        from aitk_job_store import JobStopped
+        from core.runner import RequestedStop
+        from engines.compat_contexts import runtime_compatibility
+
+        if self.progress_store is None:
+            raise ValueError('A progress store is required to execute a job')
+        from engines.aitk_asset_resolver import resolve_assets
+        compat = request.get('compat', {})
+        settings = resolve_assets(request.get('settings') or {}, compat)
+        if compat.get('full_base_adafactor'):
+            from skins.full_base_adafactor import file_budget
+            file_budget(settings)
+        if compat.get('resume_lr_override') is not None and not settings.get('RESUME'):
+            raise ValueError('Resume learning rate override is only available for a job with a resume checkpoint')
+        problems = self.caption_policy_problems(compat)
+        if problems:
+            raise ValueError('; '.join(problems))
+        checked = self.validate(settings)
+        if not checked['ok']:
+            raise ValueError('; '.join(checked['errors']))
+        self.check_prepared_quantized_assets(settings, compat)
+        from engines.cuda_location import visible_cuda_device
+        selected_gpu=visible_cuda_device(settings.get('DEVICES',[0]))
+        if compat.get('full_base_adafactor'):
+            from skins.full_base_adafactor import resident_device_budget
+            resident_device_budget(selected_gpu)
+        if compat.get('convrot_transformer'):
+            from engines.convrot import prepare_transformer
+            self.progress_store.update(info='Preparing ConvRot transformer weights')
+            cache = Path(settings['OUTPUT_DIR']) / '.kohaku_convrot_cache'
+            settings['WEIGHTS'] = str(prepare_transformer(settings['WEIGHTS'], cache, cuda_device=selected_gpu))
+            checked = self.validate(settings)
+            if not checked['ok']:
+                raise ValueError('; '.join(checked['errors']))
+            self.progress_store.update(info='Preparing Kohaku model and encoders')
+        g = runpy.run_path(str(native_script('train/moss.py')), run_name='kohaku_toolkit_worker')
+        g.update(settings)
+        if g.get('PARALLEL') != 'none' or g.get('ENCODE_DEVICES') or len(g.get('DEVICES', ())) != 1:
+            raise ValueError('Execution currently requires one GPU and no separate encoder device')
+        try:
+            with runtime_compatibility(entry, self.progress_store, settings, compat):
+                entry.run(g)
+        except JobStopped as exc:
+            raise RequestedStop(exc.checkpoint) from exc

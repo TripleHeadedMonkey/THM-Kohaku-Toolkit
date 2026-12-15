@@ -1,0 +1,7 @@
+{
+  "code_revision": "512459554fec9f66efc3cad148b54cdebd530e98",
+  "source_sha256": "11d94ddef2f9ae6651b99729f7470dd1aeafe768ed22ea315b068c79f1a6fd56",
+  "model_revision": "da81b552538c453432e7a1efea39737c89580424",
+  "model_license": "Apache-2.0",
+  "adaptation": "No embedded network loader, local strict state and frozen architecture only"
+}

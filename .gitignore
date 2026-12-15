@@ -1,0 +1,15 @@
+.env
+.env.*
+*.db*
+*.safetensors
+*.pt
+*.log
+*.tsbuildinfo
+__pycache__/
+node_modules/
+.next/
+dist/
+/output/
+/datasets/
+model_cache/
+kohaku_host_settings.json

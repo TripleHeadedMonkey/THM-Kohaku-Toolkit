@@ -1,0 +1,8 @@
+{
+  "revision": "512459554fec9f66efc3cad148b54cdebd530e98",
+  "files": {
+    "adamconvrot.py": "f54e415a6617381e424f56b7d6e2fd178e136712453286ef1fad20a2401f9646",
+    "convrot_quant.py": "5821f46e2918402b544aa1daf8257450c4f0b46700eec27fc68d6bec35e09389"
+  },
+  "adaptation": "Only required MIT packing and Hadamard helpers; FP32 trainables, no optional Quanto dependency. Reports active optimizer kernel; rejects incompatible packed checkpoint layouts at load rather than resetting moments on the next step."
+}

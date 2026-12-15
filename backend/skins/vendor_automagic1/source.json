@@ -1,0 +1,8 @@
+{
+  "revision": "512459554fec9f66efc3cad148b54cdebd530e98",
+  "sources": {
+    "automagic.py": "97073ad14b27c4d23aadd5a77988f6af44a1667d0bad468150531d4938668614",
+    "optimizer_utils.py": "16a9050c3808954b17cc7b8af3eae87369cd142eee4b02649a321bbe88695dcc"
+  },
+  "adaptation": "Stock FP32 non-swapping update and exact Auto8bitTensor helper; strict ID-based checkpoint restore and device placement; scalar metric at the Kohaku boundary"
+}

@@ -1,0 +1,5 @@
+{
+  "revision": "512459554fec9f66efc3cad148b54cdebd530e98",
+  "sha256": "04fadffce989bb4a79a269c90a952bcbc2c465a9acc061ce601f22512c936123",
+  "adaptation": "Reuses Kohaku native Automagic3 parent and preserves the exact uniform saved adaptive rate before legacy reconciliation. The verified profile uses FP32 trainable tensors."
+}

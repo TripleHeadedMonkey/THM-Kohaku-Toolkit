@@ -1,0 +1,17 @@
+{
+  "revision": "c984980213a989ff7cac1e3d68c19a2257bcd571",
+  "files": {
+    "LICENSE": {
+      "relative_path": "LICENSE",
+      "sha256": "d68dbaaf4eee8b43c16f9586b12bcbe68e7d7e6f92a35ccbc0d00fe67beff7a6"
+    },
+    "dadapt_adam.py": {
+      "relative_path": "dadaptation/dadapt_adam.py",
+      "sha256": "a427bb764a4ab614d4d76d1c5a795cbff35c3ed488d471de4d3603d573c6ce33"
+    },
+    "dadapt_lion.py": {
+      "relative_path": "dadaptation/dadapt_lion.py",
+      "sha256": "5ea3566204936eecccfda4ba51a3114b304dec510147ec5b5786f9e6bad84b1b"
+    }
+  }
+}

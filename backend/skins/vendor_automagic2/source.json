@@ -1,0 +1,5 @@
+{
+  "revision": "512459554fec9f66efc3cad148b54cdebd530e98",
+  "upstream_sha256": "4a79408dbd8dd1030adb939f164b37f2991940a162c9ecf39875a869deabab45",
+  "adaptation": "Optional external hook ownership; Kohaku calls the unchanged stock update through optimizer.step."
+}
