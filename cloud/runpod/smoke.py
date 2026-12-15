@@ -7,11 +7,40 @@ import json
 import re
 import secrets
 import time
+import threading
 import urllib.error
 import urllib.request
 
 API = "https://api.runpod.io/v2"
 IMAGE_RE = r"ghcr\.io/tripleheadedmonkey/thm-kohaku-toolkit@sha256:[a-f0-9]{64}"
+
+LOG_PATTERNS = [
+    ("container", r"THM startup: entered application initialization", "container reached the Toolkit entrypoint"),
+    ("container", r"THM startup: validated workspace, starting services", "workspace validated; starting services"),
+    ("container", r"THM initialization failed: phase=(validate|workspace|paths|services) status=(\d{1,3})", "initialization failed: phase={0}, exit={1}"),
+    ("container", r"THM startup failed: cannot open workspace lock", "cannot open workspace lock"),
+    ("container", r"THM startup refused: workspace is already locked", "workspace already locked"),
+    ("system", r"(?i)nvidia-container-cli.*(?:error|failed|unsatisfied)", "NVIDIA container runtime reported an error"),
+    ("system", r"(?i)exit (?:status|code)[: ]+(\d{1,3})", "container exited: {0}"),
+]
+
+def log_event_summary(raw):
+    # Runpod and app logs can contain environment details. Emit only our fixed
+    # labels plus captured numeric exit codes and known phase names, never raw lines.
+    if not raw.startswith(b"data:"):
+        return None
+    try:
+        event = json.loads(raw[5:])
+    except (UnicodeError, ValueError):
+        return None
+    if not isinstance(event, dict) or not isinstance(event.get("line"), str):
+        return None
+    for source, pattern, label in LOG_PATTERNS:
+        if event.get("source") == source:
+            match = re.search(pattern, event["line"])
+            if match:
+                return label.format(*match.groups())
+    return None
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -55,6 +84,39 @@ def main():
             return exc.code
         except (OSError, TimeoutError):
             return 0
+    log_stop = threading.Event()
+    log_thread = None
+    def watch_logs(pod_id):
+        seen = set()
+        cursor = None
+        while not log_stop.is_set() and time.monotonic() < deadline:
+            headers = {"Authorization": "Bearer " + key, "Accept": "text/event-stream"}
+            if cursor:
+                headers["Last-Event-ID"] = cursor
+            req = urllib.request.Request(API + "/pods/" + pod_id + "/logs?tail=80", headers=headers)
+            try:
+                with urllib.request.build_opener(NoRedirect()).open(req, timeout=8) as res:
+                    while not log_stop.is_set() and time.monotonic() < deadline:
+                        raw = res.readline(65537)
+                        if not raw or len(raw) > 65536:
+                            break
+                        if raw.startswith(b"id:"):
+                            value = raw[3:].strip().decode("ascii", errors="ignore")
+                            if re.fullmatch(r"[a-zA-Z0-9:/+_.-]{1,120}", value):
+                                cursor = value
+                            continue
+                        result = log_event_summary(raw)
+                        if result and result not in seen:
+                            seen.add(result)
+                            print("Runpod log:", result, flush=True)
+            except urllib.error.HTTPError as exc:
+                if exc.code in (401, 403):
+                    print("Runpod did not allow scoped access to its log stream.", flush=True)
+                    return
+            except (OSError, TimeoutError):
+                pass
+            log_stop.wait(2)
+
     def wait_ready(url, auth):
         while time.monotonic() < deadline:
             if check_http(url) == 401 and check_http(url, auth) == 200:
@@ -68,10 +130,10 @@ def main():
         tried = True
         pod = api("POST", "/pods", {
             "name": name, "templateId": args.template_id, "image": args.image, "cloud": "SECURE",
-            "gpu": {"id": args.gpu, "count": 1, "allowedCudaVersions": ["13.0"]},
+            "gpu": {"id": args.gpu, "count": 1, "minCudaVersion": "13.0"},
             "disk": 30, "mounts": {"persistent": {"size": 10, "path": "/workspace"}},
             "ports": ["8080/http"], "env": {"THM_UI_PASSWORD": password},
-            "stopAt": end, "restarts": {"policy": "ON_FAILURE", "max": 1, "terminateOnExit": True},
+            "stopAt": end, "restarts": {"policy": "NEVER", "terminateOnExit": False},
         })
         pid = pod.get("id")
         if not pid or not re.fullmatch(r"[a-zA-Z0-9_-]+", pid):
@@ -79,6 +141,8 @@ def main():
         print("Created", pid, "| cost USD/hour", pod.get("cost"), flush=True)
         if not pod.get("stopAt") or pod.get("image") != args.image:
             raise RuntimeError("Runpod did not confirm the requested image and stop timer.")
+        log_thread = threading.Thread(target=watch_logs, args=(pid,), daemon=True)
+        log_thread.start()
         url = "https://" + pid + "-8080.proxy.runpod.net/"
         auth = "Basic " + base64.b64encode(("thm:" + password).encode()).decode()
         wait_ready(url, auth)
@@ -108,6 +172,7 @@ def main():
         print("Runpod returned HTTP", exc.code, "during the smoke test. No response body printed.")
         raise SystemExit(1) from None
     finally:
+        log_stop.set()
         if tried and not pid:
             try:
                 listing = api("GET", "/pods")
