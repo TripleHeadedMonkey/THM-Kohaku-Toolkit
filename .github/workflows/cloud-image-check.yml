@@ -48,6 +48,11 @@ jobs:
           test "$(curl -s --max-time 3 -o /dev/null -w "%{http_code}" \
             http://127.0.0.1:18080/api/settings)" = 401
           sudo test -s "$volume/thm-kohaku/aitk_db.db"
+          second_status=0
+          second_logs="$(docker run --rm -e THM_UI_PASSWORD \
+              --mount "type=bind,source=$volume,target=/workspace" thm-kohaku:ci 2>&1)" || second_status=$?
+          test "$second_status" -eq 75
+          grep -Fq "THM startup refused: workspace is already locked" <<< "$second_logs"
           sudo touch "$volume/thm-kohaku/datasets/ci-synthetic-marker"
           docker rm -f "$name"
           start
