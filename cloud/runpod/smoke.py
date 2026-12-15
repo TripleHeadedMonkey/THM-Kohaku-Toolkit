@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 
 API = "https://api.runpod.io/v2"
-IMAGE = "ghcr.io/tripleheadedmonkey/thm-kohaku-toolkit@sha256:e5338a6f58f014a966e034784cc080a292ebd0396dc64830ca8d7ba10c7d5b59"
+IMAGE_RE = r"ghcr\.io/tripleheadedmonkey/thm-kohaku-toolkit@sha256:[a-f0-9]{64}"
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -21,6 +21,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--template-id", required=True)
     p.add_argument("--gpu", choices=["NVIDIA A40", "NVIDIA L4", "NVIDIA GeForce RTX 4090"], default="NVIDIA A40")
+    p.add_argument("--image", help="Exact published THM image reference by digest; required for --run")
     p.add_argument("--run", action="store_true", help="Actually rent one pod; default makes no account changes")
     args = p.parse_args()
     if not re.fullmatch(r"[a-z0-9]+", args.template_id):
@@ -28,6 +29,8 @@ def main():
     if not args.run:
         print("Dry run: one GPU, disposable 10 GB host-local volume, 12-minute automatic stop, and termination after checks.")
         return
+    if not re.fullmatch(IMAGE_RE, args.image or ""):
+        raise SystemExit("Choose an exact THM registry image digest with --image before renting a pod.")
     key = getpass.getpass("Temporary Runpod key (not displayed): ").strip()
     if not key:
         raise SystemExit("No Runpod key supplied.")
@@ -64,7 +67,7 @@ def main():
     try:
         tried = True
         pod = api("POST", "/pods", {
-            "name": name, "templateId": args.template_id, "image": IMAGE, "cloud": "SECURE",
+            "name": name, "templateId": args.template_id, "image": args.image, "cloud": "SECURE",
             "gpu": {"id": args.gpu, "count": 1, "allowedCudaVersions": ["13.0"]},
             "disk": 30, "mounts": {"persistent": {"size": 10, "path": "/workspace"}},
             "ports": ["8080/http"], "env": {"THM_UI_PASSWORD": password},
@@ -74,7 +77,7 @@ def main():
         if not pid or not re.fullmatch(r"[a-zA-Z0-9_-]+", pid):
             raise RuntimeError("No valid pod ID returned.")
         print("Created", pid, "| cost USD/hour", pod.get("cost"), flush=True)
-        if not pod.get("stopAt") or pod.get("image") != IMAGE:
+        if not pod.get("stopAt") or pod.get("image") != args.image:
             raise RuntimeError("Runpod did not confirm the requested image and stop timer.")
         url = "https://" + pid + "-8080.proxy.runpod.net/"
         auth = "Basic " + base64.b64encode(("thm:" + password).encode()).decode()
@@ -108,7 +111,7 @@ def main():
         if tried and not pid:
             try:
                 listing = api("GET", "/pods")
-                items = listing if isinstance(listing, list) else listing.get("data", [])
+                items = listing if isinstance(listing, list) else listing.get("data", listing.get("items", listing.get("pods", [])))
                 ids = [x["id"] for x in items if x.get("name") == name and re.fullmatch(r"[a-zA-Z0-9_-]+", x.get("id",""))]
                 if len(ids) == 1:
                     pid = ids[0]
