@@ -92,3 +92,20 @@ jobs:
             echo 'Loopback gateway was reachable through the published Docker port'
             exit 1
           fi
+          docker rm -f "$name"
+          # Rehearse the custom Runpod entrypoint: leave the same container up
+          # when the app command fails, then launch the app in that container.
+          docker run -d --name "$name" -p 127.0.0.1:18080:8080 \
+            -e THM_UI_PASSWORD \
+            --mount "type=bind,source=$volume,target=/workspace" \
+            --entrypoint /bin/bash thm-kohaku:ci -c 'echo THM debug shell ready; exec sleep infinity'
+          failed=0
+          failure="$(docker exec "$name" env -u THM_UI_PASSWORD /bin/bash /opt/thm/cloud/entrypoint.sh 2>&1)" || failed=$?
+          test "$failed" -ne 0
+          grep -Fq 'THM startup: entered application initialization' <<< "$failure"
+          test "$(docker inspect --format '{{.State.Running}}' "$name")" = true
+          container_id="$(docker inspect --format '{{.Id}}' "$name")"
+          docker exec -d "$name" /bin/bash /opt/thm/cloud/entrypoint.sh
+          await_ui
+          test "$(docker inspect --format '{{.Id}}' "$name")" = "$container_id"
+          sudo test -e "$volume/thm-kohaku/datasets/ci-synthetic-marker"
