@@ -27,21 +27,36 @@ def inspect_input(payload,gpu=None,engine_factory=None,device_count=None):
     if not check['ok']:
         result['ready']=False
         result['errors'].extend(f'Native preflight: {e}' for e in check['errors'])
+    elif check.get('model_assets_pending'):
+        result['model_assets_pending']=check['model_assets_pending']
     else:
         result['native_validated']=True
     return result
 
 
+def model_asset_check(payload):
+    from engines.moss_starter_assets import asset_plan, browse_existing
+    result = inspect_job(payload)
+    if not result.get('ready'):
+        return {'ready': False, 'errors': result.get('errors', [])}
+    plan = asset_plan(result['draft'], result['compat'])
+    missing = plan[1] if plan is not None else []
+    return {'ready': True, 'missing': missing,
+            'browse': {asset['knob']: browse_existing(plan[2], asset['knob']) for asset in missing}}
+
+
+
 def main():
     p=ArgumentParser(description=__doc__)
     p.add_argument('--native-gpu',type=int,help='Also validate on this visible CUDA device, without loading model weights')
+    p.add_argument('--asset-plan-only',action='store_true',help='Report missing supported model files without downloading or loading weights')
     a=p.parse_args()
     try:
         payload=json.load(sys.stdin)
         # A local native package may emit startup diagnostics. Keep stdout JSON-only.
         with redirect_stdout(sys.stderr):
-            result=inspect_input(payload,a.native_gpu)
-    except (ValueError,TypeError) as exc:
+            result=model_asset_check(payload) if a.asset_plan_only else inspect_input(payload,a.native_gpu)
+    except (ValueError,TypeError,OSError) as exc:
         result={'draft':{},'errors':[str(exc)],'ready':False,'note':'Invalid job input.'}
     print(json.dumps(result,allow_nan=False))
 

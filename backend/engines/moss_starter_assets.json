@@ -1,0 +1,9 @@
+{
+  "repo": "Comfy-Org/MOSS-Image",
+  "revision": "2929efe3cdd506c0a430bcfca70a9a8d805cc095",
+  "files": {
+    "WEIGHTS": {"path": "diffusion_models/moss_image_base_int8_convrot.safetensors", "bytes": 5413698958},
+    "TEXT_ENCODER": {"path": "text_encoders/qwen3.5_9b_int8_convrot.safetensors", "bytes": 9748121532},
+    "VAE": {"path": "vae/flux2-vae_small.safetensors", "bytes": 249521340}
+  }
+}

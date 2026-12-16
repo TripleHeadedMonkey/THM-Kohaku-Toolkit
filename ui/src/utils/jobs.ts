@@ -2,21 +2,24 @@ import { JobConfig } from '@/types';
 import { Job } from '@prisma/client';
 import { apiClient } from '@/utils/api';
 
-export const startJob = (jobID: string) => {
-  return new Promise<void>((resolve, reject) => {
-    apiClient
-      .get(`/api/jobs/${jobID}/start`)
-      .then(res => res.data)
-      .then(data => {
-        console.log('Job started:', data);
-        resolve();
-      })
-      .catch(error => {
-        console.error('Error starting job:', error);
-        reject(error);
-      });
+export type ModelAssetKnob = 'WEIGHTS' | 'TEXT_ENCODER' | 'VAE';
+export interface PendingModelSetup {
+  modelAssets: {path: string; bytes: number; knob: ModelAssetKnob}[];
+  browse: Partial<Record<ModelAssetKnob, {path: string; label: string}[]>>;
+  fingerprint: string;
+}
+export type ModelSetupResponse =
+  | {approved: string[]; fingerprint: string}
+  | {selected: Partial<Record<ModelAssetKnob, string>>; fingerprint: string};
+
+export async function startJob(jobID: string, response?: ModelSetupResponse): Promise<PendingModelSetup | null> {
+  const result = await apiClient.post('/api/jobs/' + jobID + '/start', response || {}, {
+    validateStatus: status => status === 200 || status === 400 || status === 409,
   });
-};
+  if (result.status === 200) return null;
+  if (result.status === 409 && Array.isArray(result.data.modelAssets)) return result.data as PendingModelSetup;
+  throw new Error(result.data.error || 'Could not start this job.');
+}
 
 export const stopJob = (jobID: string) => {
   return new Promise<void>((resolve, reject) => {

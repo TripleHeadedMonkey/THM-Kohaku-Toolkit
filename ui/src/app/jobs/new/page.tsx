@@ -154,7 +154,9 @@ export default function TrainingForm() {
       const errors = Array.isArray(res.data.errors) ? res.data.errors : [];
       const verdict = res.data.native_validated
         ? 'Kohaku validated the translated settings on the selected GPU. No weights were loaded.'
-        : 'The config mapped successfully. Select a CUDA device to also check native settings.';
+        : res.data.model_assets_pending?.length
+          ? 'The config mapped successfully. The model files are missing. Start the job to choose whether to download them or use existing files. Nothing has been downloaded.'
+          : 'The config mapped successfully. Select a CUDA device to also check native settings.';
       alert(res.data.note + '\n\n' + (res.data.ready ? verdict : errors.join('\n')));
     } catch {
       alert('Could not run the local settings check.');

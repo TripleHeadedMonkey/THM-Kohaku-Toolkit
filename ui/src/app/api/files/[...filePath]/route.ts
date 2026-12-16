@@ -2,39 +2,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { resolveDownloadPath } from '@/server/jobArtifacts';
 import { getDatasetsRoot, getTrainingFolder } from '@/server/settings';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ filePath: string[] }> }) {
   const { filePath } = await params;
   try {
-    // Decode the path
-    const decodedFilePath = decodeURIComponent(filePath.join('/'));
-
-    // Get allowed directories
+    // Next already decodes path segments. Some clients send the absolute path
+    // as one encoded segment, while others send actual path separators.
+    const requested = filePath.join('/');
     const datasetRoot = await getDatasetsRoot();
     const trainingRoot = await getTrainingFolder();
-    const allowedDirs = [datasetRoot, trainingRoot];
-
-    // Security check: Ensure path is in allowed directory
-    const isAllowed =
-      allowedDirs.some(allowedDir => decodedFilePath.startsWith(allowedDir)) && !decodedFilePath.includes('..');
-
-    if (!isAllowed) {
-      console.warn(`Access denied: ${decodedFilePath} not in ${allowedDirs.join(', ')}`);
-      return new NextResponse('Access denied', { status: 403 });
+    const decodedFilePath = resolveDownloadPath(datasetRoot, trainingRoot, requested);
+    if (!decodedFilePath) {
+      return new NextResponse('File not found or access denied', { status: 404 });
     }
-
-    // Check if file exists
-    if (!fs.existsSync(decodedFilePath)) {
-      console.warn(`File not found: ${decodedFilePath}`);
-      return new NextResponse('File not found', { status: 404 });
-    }
-
-    // Get file info
     const stat = fs.statSync(decodedFilePath);
-    if (!stat.isFile()) {
-      return new NextResponse('Not a file', { status: 400 });
-    }
 
     // Get filename for Content-Disposition
     const filename = path.basename(decodedFilePath);
@@ -73,7 +56,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const commonHeaders = {
       'Content-Type': contentType,
       'Accept-Ranges': 'bytes',
-      'Cache-Control': 'public, max-age=86400',
+      'Cache-Control': 'private, no-store',
       'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
       'X-Content-Type-Options': 'nosniff',
     };

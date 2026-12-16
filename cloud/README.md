@@ -49,13 +49,26 @@ leaves their checkpoints in place; inspect the last checkpoint before choosing
 Play. Never attach the same queue volume to two active Pods.
 
 On the first run, upload or transfer your dataset into
-`/workspace/thm-kohaku/datasets`. Put existing compatible model files in
-`/workspace/thm-kohaku/models`. For public starter weights, when the volume has
-space and the user has chosen to download them, use the trainer environment's
-`hf` command in a private Pod terminal:
+`/workspace/thm-kohaku/datasets`. For **MOSS Base with INT8 ConvRot for both
+transformer and text encoder**, paste
+[the official public model page](https://huggingface.co/Comfy-Org/MOSS-Image)
+(or `Comfy-Org/MOSS-Image`) into **Name or Path**.
+
+Start reuses matching files in `/workspace/thm-kohaku/models` or the pinned
+Hugging Face cache. If files are missing, the dialog shows each missing file
+and the size before it queues a job. Select **Download missing files** to
+approve only those downloads, or **Browse for existing files** to use
+compatible files already on the Pod. That browser doesn't upload files from
+your device. You can also enter existing Pod file paths manually. The download
+uses the persistent models folder; a fresh full set takes 15.41 GB plus
+working space. Other profiles keep their explicit local file setup.
+
+If you prefer to stage the same pinned public files yourself, use the trainer
+environment's `hf` command in a private Pod terminal:
 
 ```sh
 /opt/kohaku/.venv/bin/hf download Comfy-Org/MOSS-Image \
+  --revision 2929efe3cdd506c0a430bcfca70a9a8d805cc095 \
   diffusion_models/moss_image_base_int8_convrot.safetensors \
   text_encoders/qwen3.5_9b_int8_convrot.safetensors \
   vae/flux2-vae_small.safetensors \
