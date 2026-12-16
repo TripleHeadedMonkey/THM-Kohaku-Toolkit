@@ -21,7 +21,14 @@ for dir in "$root" "$root/datasets" "$root/output" "$root/models" "$root/cache" 
     exit 2
   fi
   if [[ ! -d "$dir" ]]; then
-    install -d -o thm -g thm -m 0750 "$dir"
+    # Runpod's FUSE volume can allow application writes while refusing chown
+    # and chmod. Create the directory as the service UID on that filesystem;
+    # the write check below still applies. Keep owner/mode setup elsewhere.
+    if [[ "$(findmnt -n -o FSTYPE --target /workspace)" == fuse* ]]; then
+      gosu thm mkdir -p -- "$dir"
+    else
+      install -d -o thm -g thm -m 0750 "$dir"
+    fi
   fi
   gosu thm test -w "$dir" || { printf 'Mount must allow uid 10001 to write: %s\n' "$dir" >&2; exit 2; }
 done
