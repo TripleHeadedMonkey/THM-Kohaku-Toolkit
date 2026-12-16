@@ -1,6 +1,6 @@
 {
   "name": "thm-kohaku-toolkit",
-  "imageName": "ghcr.io/tripleheadedmonkey/thm-kohaku-toolkit@sha256:e5338a6f58f014a966e034784cc080a292ebd0396dc64830ca8d7ba10c7d5b59",
+  "imageName": "ghcr.io/tripleheadedmonkey/thm-kohaku-toolkit@sha256:7e94e812567a4e3063daf931bc8cc83543ce3e070a46048e84a16366078e30cc",
   "containerDiskInGb": 30,
   "volumeInGb": 80,
   "volumeMountPath": "/workspace",
