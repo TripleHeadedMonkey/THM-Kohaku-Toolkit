@@ -512,6 +512,18 @@ def inspect_job(job):
             errors.append('This AI Toolkit text-encoder quantization choice is not mapped to Kohaku')
         model_kwargs = model.get('model_kwargs') or {}
         explicit_assets = process.get('kohaku_options', {})
+        # Reject unmapped contrast profiles before Edit-specific native imports.
+        if isinstance(explicit_assets, dict) and 'POSITIVE_CONTRAST_SCHEDULE' in explicit_assets:
+            from skins.contrast_schedule import keyframes
+            try:
+                if keyframes(explicit_assets['POSITIVE_CONTRAST_SCHEDULE']) is not None:
+                    if (arch != 'moss_image:base' or explicit_assets.get('EDIT_TRAINING')
+                            or (isinstance(model_kwargs, dict) and model_kwargs.get('edit'))):
+                        raise ValueError('Fixed contrast schedules require ordinary MOSS Base, not Edit or SFT.')
+                    if compile_model:
+                        raise ValueError('Fixed contrast schedules do not support model compilation.')
+            except ValueError as exc:
+                raise UnsupportedSettings(str(exc)) from exc
         def component_path(label, *choices):
             for value in choices:
                 if value is not None and value != '':
@@ -1730,7 +1742,7 @@ def inspect_job(job):
                             'SDA_HUBER_DELTA', 'SDA_POOL_KERNEL', 'SDA_SKIP_THRESHOLD',
                             'BLANK_PRESERVE_WEIGHT', 'TEACHER', 'TEACHER_PRECISION', 'TEACHER_STREAM',
                             'POSITIVE_CONTRAST_ENABLED', 'POSITIVE_CONTRAST', 'POSITIVE_CONTRAST_BLEND',
-                            'POSITIVE_CONTRAST_BLEND_LEFT', 'POSITIVE_CONTRAST_BLEND_RIGHT',
+                            'POSITIVE_CONTRAST_BLEND_LEFT', 'POSITIVE_CONTRAST_BLEND_RIGHT', 'POSITIVE_CONTRAST_SCHEDULE',
                             'DOP_ENABLED', 'DOP_TRIGGER', 'DOP_CLASS', 'DOP_WEIGHT', 'DOP_EVERY',
                             'MASKED_TRAINING', 'MASK_FLOOR', 'MASK_PRIOR_WEIGHT',
                             'FIXED_IMAGE_NOISE', 'STATIC_NOISE_FILE', 'STATIC_NOISE_FIT',
@@ -1891,6 +1903,12 @@ def inspect_job(job):
                              MEMORY_PROFILE='manual',STREAM='off',STREAM_RESIDENT=None,OPTIM_STATE='gpu',
                              GRAD_OFFLOAD=False,FUSED_STEP=True,CHECKPOINT='block',GRAD_CLIP=0.,KEEP_LAST=1,
                              CHECKPOINT_EXPORT=False,FINAL_CHECKPOINT=True,NUM_WORKERS=0,VAE_ENCODE={'memory':'offload'})
+        from skins.contrast_schedule import prepare_bridge
+        try:
+            if prepare_bridge(draft, arch, compile_model=compile_model, edit_mode=edit_mode):
+                exact_resume = True
+        except ValueError as exc:
+            errors.append(str(exc))
         detector_root = process.get('kohaku_options', {}).get('ELEMENT_BOOST_MODEL_ROOT', '')
         if not isinstance(detector_root, str):
             errors.append('Element Boost model root must be a path')
