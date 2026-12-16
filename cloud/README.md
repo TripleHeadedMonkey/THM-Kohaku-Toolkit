@@ -74,9 +74,12 @@ Use **Check job settings** before pressing Play.
 3. Upload synthetic data, create a 256 px Base LoRA, save a checkpoint, restart,
    verify the persisted queue and complete training from the checkpoint. Confirm
    export and optimizer history. Keep GPU cost and persistent storage cost separate.
-4. Stop the chargeable compute when done; keep or delete only the test volume as
-   agreed. Publish in the THM account and confirm the public link and creator
+4. Leave the test Pod, its network volume, and any access key alone until the
+   operator expressly approves the relevant stop, deletion, or revocation. Publish in the THM account and confirm the public link and creator
    attribution before promoting it.
+
+See the [provider acceptance record](PROVIDER_ACCEPTANCE.md) for what has
+actually been tested and what still blocks publication.
 
 The example JSON is a field map, not a production API request. Set credentials in
 the platform UI, and replace placeholders only after the image is verified.
