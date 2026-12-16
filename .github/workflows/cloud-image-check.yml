@@ -109,3 +109,22 @@ jobs:
           await_ui
           test "$(docker inspect --format '{{.Id}}' "$name")" = "$container_id"
           sudo test -e "$volume/thm-kohaku/datasets/ci-synthetic-marker"
+          docker rm -f "$name"
+          # Rehearse Runpod's writable FUSE behavior on a fresh disposable mount:
+          # filesystem metadata says FUSE and ownership-changing install is refused.
+          fuse_dir="$(mktemp -d)"
+          chmod 0777 "$fuse_dir"
+          docker run -d --name "$name" -p 127.0.0.1:18080:8080 \
+            -e THM_UI_PASSWORD \
+            --mount "type=bind,source=$fuse_dir,target=/workspace" \
+            --entrypoint /bin/bash thm-kohaku:ci -c '
+              set -e
+              mkdir -p /run/thm-ci-shims
+              printf "%s\n" "#!/bin/sh" "echo fuse.runpod" > /run/thm-ci-shims/findmnt
+              printf "%s\n" "#!/bin/sh" "exit 77" > /run/thm-ci-shims/install
+              chmod 755 /run/thm-ci-shims/*
+              export PATH=/run/thm-ci-shims:$PATH
+              exec /bin/bash /opt/thm/cloud/entrypoint.sh'
+          await_ui
+          sudo test -s "$fuse_dir/thm-kohaku/aitk_db.db"
+          test "$(sudo stat -c %u "$fuse_dir/thm-kohaku")" = 10001
