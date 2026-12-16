@@ -2,6 +2,8 @@
 
 Status: not published or tested on Vast.ai. Reuse the Toolkit and pinned trainer from the shared Linux amd64 runtime, but use a separate adapter image for the Vast listing. Pin both the shared runtime and Vast adapter tooling by digest. The Runpod image alone is not a Vast browser template.
 
+**Shared base for the adapter:** `ghcr.io/tripleheadedmonkey/thm-kohaku-toolkit@sha256:7e94e812567a4e3063daf931bc8cc83543ce3e070a46048e84a16366078e30cc`. This is the same tested image pinned by the [private Runpod template example](../runpod/template.example.json). The adapter and authenticated HTTPS launch still need Vast-specific verification; do not use this digest as a direct public launch link. Toolkit source: [THM Kohaku Toolkit](https://github.com/TripleHeadedMonkey/THM-Kohaku-Toolkit).
+
 ## Deployment contract
 
 - Select one compatible NVIDIA GPU, with 24 GB VRAM as the initial validation target and a driver compatible with the image's CUDA runtime. Confirm offer cost and availability before launch.
