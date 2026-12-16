@@ -1,5 +1,6 @@
 name: Cloud registry preview
 # This branch publishes opt-in preview artifacts; leave the stable image untouched.
+# Build the Runpod workspace repair as its own immutable preview.
 on:
   workflow_dispatch:
   push:
