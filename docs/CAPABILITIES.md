@@ -16,3 +16,5 @@ These are representative validations using synthetic data, a separate queue and 
 | Cache and compilation | Caption caching alone does not unload encoders. Separate encoder release is gated to tested profiles. Block compilation is separate from opt-in whole-model compilation, whose checked configuration used resident weights and no activation recomputation. |
 
 Existing supported Base Edit profiles remain in the interface. Expanding them, adding SFT, Orbit, Orbit VQ, and additional low-bit text encoder modes is not part of this release.
+
+**Caption prep:** Open Datasets > Caption prep to paste one structured Prompt Poker caption (labelled text or JSON). Preview, copy, or download the native condensed and tag variants. The original is not modified; these previews are before any job-specific trigger processing or dropout. No model, dataset scan, or training job is used.

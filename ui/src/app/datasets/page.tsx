@@ -117,6 +117,9 @@ export default function Datasets() {
           <h1 className="text-2xl font-semibold text-gray-100">Datasets</h1>
         </div>
         <div className="flex-1"></div>
+        <Link href="/caption-prep" className="rounded-md bg-slate-600 px-4 py-2 text-gray-200 hover:bg-slate-500">
+          Caption prep
+        </Link>
         <div>
           <Button
             className="text-gray-200 bg-slate-600 px-4 py-2 rounded-md hover:bg-slate-500 transition-colors"
