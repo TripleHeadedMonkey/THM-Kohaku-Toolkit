@@ -12,6 +12,8 @@ Install the [THM fork](https://github.com/TripleHeadedMonkey/KohakuMossTrainer) 
 
 From the ui directory, run npm ci, npm run update_db, then npm run build. Start the web app with npx next start --hostname 127.0.0.1 --port 8675 and the worker in another terminal with node dist/cron/worker.js. The worker can launch real training. This application is intended for a trusted local machine, not a public server.
 
+For automatic public Base model setup, choose **MOSS Base** with **INT8 ConvRot** for both transformer and text encoder and paste `https://huggingface.co/Comfy-Org/MOSS-Image` (or `Comfy-Org/MOSS-Image`) in **Name or Path**. Start reuses matching files in the configured models folder (`KOHAKU_COMFY_MODELS`), the Toolkit's default `models` folder when no other location is configured, or the pinned Hugging Face cache. If any required files are missing, the dialog lists them and their sizes. **Download missing files** explicitly approves that download; **Browse for existing files** selects files on the machine hosting the Toolkit, without uploading anything. Checking settings and opening the editor never download weights. Exact local paths still work. Other repositories and precision profiles do not gain automatic downloads through this shortcut; use compatible local files.
+
 Use Check job settings before starting. Supported profiles include LoRA and full-model Base training, checkpoint resume, and Comfy-format exports. Verified options and deferred work are listed in RELEASE_CHECKLIST.md and POST_RELEASE_BACKLOG.md.
 
 ## Documentation

@@ -29,6 +29,8 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { id, name, job_config, gpu_ids } = body;
+    // Only the Start route may grant download consent for the saved config.
+    if (job_config?.meta && typeof job_config.meta === 'object') delete job_config.meta.thm_approved_model_downloads;
 
     if (id) {
       // Update existing training

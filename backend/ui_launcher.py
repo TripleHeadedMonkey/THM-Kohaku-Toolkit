@@ -22,7 +22,8 @@ def launch(db_path, job_id, engine_factory=None, inspector=inspect_job):
             raise ValueError('Job has not been claimed by the queue')
         if not isinstance(gpu, str) or not gpu.isdecimal():
             raise ValueError('Only one GPU can currently be selected')
-        plan = inspector(json.loads(config))
+        payload = json.loads(config)
+        plan = inspector(payload)
         if not plan.get('ready') or plan.get('errors'):
             raise ValueError('Job mapping is incomplete: ' + '; '.join(plan.get('errors') or [plan.get('note', 'unsupported configuration')]))
         settings = dict(plan['draft'])
@@ -36,7 +37,11 @@ def launch(db_path, job_id, engine_factory=None, inspector=inspect_job):
             from engines.kohaku import KohakuMossEngine
             engine_factory = KohakuMossEngine
         store.update(info='Preparing Kohaku model and encoders')
-        engine_factory(store).execute({'settings': settings, 'compat': plan.get('compat', {})})
+        request = {'settings': settings, 'compat': plan.get('compat', {})}
+        meta = payload.get('meta')
+        if isinstance(meta, dict) and 'thm_approved_model_downloads' in meta:
+            request['approved_model_downloads'] = meta['thm_approved_model_downloads']
+        engine_factory(store).execute(request)
         store.update(status='completed', info='Training completed', speed='')
     except StopCheckpointFailed as exc:
         output, name = settings.get('OUTPUT_DIR'), settings.get('RUN_NAME')
