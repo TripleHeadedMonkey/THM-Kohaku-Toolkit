@@ -97,5 +97,4 @@ actually been tested and what still blocks publication.
 The example JSON is a field map, not a production API request. Set credentials in
 the platform UI, and replace placeholders only after the image is verified.
 See the [Runpod creator programme](https://docs.runpod.io/accounts-billing/referrals)
-for template credits and the [Vast.ai referral programme](https://docs.vast.ai/guides/reference/referral-program)
-for referral links when the same image is ready to be listed there.
+for template credits.
