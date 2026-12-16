@@ -64,7 +64,7 @@ const options: Record<string, Option[]> = {
   ],
 };
 
-function StructuredOption({label, value, onChange}: {label: string; value: unknown; onChange: (value: unknown) => void}) {
+function StructuredOption({label, value, onChange, hint}: {label: string; value: unknown; onChange: (value: unknown) => void; hint?: string}) {
   const [draft, setDraft] = useState(value === undefined ? '' : JSON.stringify(value));
   const [invalid, setInvalid] = useState(false);
   useEffect(() => { setDraft(value === undefined ? '' : JSON.stringify(value)); setInvalid(false); }, [value]);
@@ -73,6 +73,7 @@ function StructuredOption({label, value, onChange}: {label: string; value: unkno
       onChange={event => setDraft(event.target.value)}
       onBlur={() => { if (!draft.trim()) { onChange(undefined); setInvalid(false); return; }
         try { onChange(JSON.parse(draft)); setInvalid(false); } catch { setInvalid(true); } }} />
+    {hint && <span className="text-xs text-gray-400">{hint}</span>}
     {invalid && <span className="text-red-400">Invalid JSON; the previous value is retained.</span>}
   </label>;
 }
@@ -118,6 +119,11 @@ export default function KohakuOptions({group, jobConfig, setJobConfig}: {
           <input className="rounded bg-gray-800 border border-gray-600 px-2 py-1" value={String(current.CAPTION_PRIORITY_TRIGGER ?? '')}
             onChange={event => change('CAPTION_PRIORITY_TRIGGER', event.target.value)} /></label>
       </>}
+      {group === 'training' && (current.POSITIVE_CONTRAST_ENABLED || current.POSITIVE_CONTRAST_SCHEDULE !== undefined) && (
+        <StructuredOption label="Fixed positive contrast keyframes" value={current.POSITIVE_CONTRAST_SCHEDULE}
+          onChange={value => change('POSITIVE_CONTRAST_SCHEDULE', value)}
+          hint="Example: [[0,1.5],[50,1.0]]. Uses absolute checkpoint steps and requires a trainer with native schedule support. Leave blank for scalar contrast." />
+      )}
       {group === 'training' && <StructuredOption label="Edit preview reference images" value={current.EDIT_SAMPLE_IMAGES} onChange={value => change('EDIT_SAMPLE_IMAGES', value)} />}
       {group === 'model' && <>
         <p className="text-xs text-gray-400">For ConvRot text quantization, leave the text encoder path empty to use the machine default if one is configured. A path entered here takes precedence.</p>

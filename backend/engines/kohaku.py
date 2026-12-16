@@ -90,14 +90,19 @@ class KohakuMossEngine:
 
     def preflight(self, request):
         """Validate the translated plan under the same compatibility scope as launch."""
+        from skins.contrast_schedule import require_native
         compat = request.get('compat', {})
+        raw_settings = request.get('settings') or {}
+        try:
+            require_native(raw_settings)
+        except ValueError as exc:
+            return {'ok': False, 'errors': [str(exc)]}
         problems = self.caption_policy_problems(compat)
         if problems:
             return {'ok': False, 'errors': problems}
         from engines.aitk_asset_resolver import resolve_assets
         from engines.moss_starter_assets import asset_plan
         try:
-            raw_settings = request.get('settings') or {}
             assets = asset_plan(raw_settings, compat)
             if assets is not None and assets[1]:
                 return {'ok': True, 'errors': [], 'model_assets_pending': assets[1]}
@@ -119,6 +124,9 @@ class KohakuMossEngine:
 
     def _execute(self, request):
         """Execute one already-claimed job in an isolated single-GPU worker process."""
+        from skins.contrast_schedule import require_native
+        raw_settings = request.get('settings') or {}
+        require_native(raw_settings)
         from kohakumoss.training import entry
         from aitk_job_store import JobStopped
         from core.runner import RequestedStop
@@ -132,7 +140,6 @@ class KohakuMossEngine:
         problems = self.caption_policy_problems(compat)
         if problems:
             raise ValueError('; '.join(problems))
-        raw_settings = request.get('settings') or {}
         assets = asset_plan(raw_settings, compat)
         if assets is not None:
             raw_settings = download_assets(assets, request.get('approved_model_downloads'),

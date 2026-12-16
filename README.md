@@ -39,4 +39,4 @@ Vendored components retain their license notices and upstream source references 
 
 [Sign up for Runpod via THM](https://runpod.io?ref=89cf2uc8). This is a referral link: THM may receive a reward if you sign up and make qualifying purchases. The referral is optional and separate from deploying the template.
 
-The Runpod template is not live yet. See the [cloud preview setup](https://github.com/TripleHeadedMonkey/THM-Kohaku-Toolkit/tree/cloud/runpod-preview/cloud) for status.
+**Cloud deployment:** the [Runpod setup guide](https://github.com/TripleHeadedMonkey/THM-Kohaku-Toolkit/blob/cloud/runpod-preview/cloud/README.md) covers the [public THM Runpod template](https://console.runpod.io/hub/template/n2jyvfv6dz?ref=89cf2uc8). The template link includes THM’s referral code. [Open without referral tracking](https://console.runpod.io/hub/template/n2jyvfv6dz).
