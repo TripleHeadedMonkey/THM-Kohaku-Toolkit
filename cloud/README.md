@@ -4,6 +4,8 @@ A **single-user** interactive MOSS Base trainer. It runs the same Toolkit UI and
 same trainer fork revision as the Windows release. This is a Pod, not a
 serverless inference endpoint. Only the private UI gateway is exposed.
 
+**[Open the public THM template on Runpod](https://console.runpod.io/hub/template/n2jyvfv6dz?ref=89cf2uc8)** (THM referral link; [without referral tracking](https://console.runpod.io/hub/template/n2jyvfv6dz)). Configure your own pod secret and storage before deploying. Opening the template does not launch a pod.
+
 ## Build and publish the image
 
 From the repository root, using an approved Docker builder with Linux amd64 support:
@@ -88,8 +90,7 @@ Use **Check job settings** before pressing Play.
    verify the persisted queue and complete training from the checkpoint. Confirm
    export and optimizer history. Keep GPU cost and persistent storage cost separate.
 4. Leave the test Pod, its network volume, and any access key alone until the
-   operator expressly approves the relevant stop, deletion, or revocation. Publish in the THM account and confirm the public link and creator
-   attribution before promoting it.
+   operator expressly approves the relevant stop, deletion, or revocation. The public link is listed above. Verify its image and attribution after any future change.
 
 See the [provider acceptance record](PROVIDER_ACCEPTANCE.md) for what has
 actually been tested and what still blocks publication.
