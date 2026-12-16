@@ -19,6 +19,7 @@ import SimpleJob from './SimpleJob';
 import AdvancedJob from './AdvancedJob';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { apiClient } from '@/utils/api';
+import { groupedCaptionError } from './groupedCaptionConfig';
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -108,6 +109,8 @@ export default function TrainingForm() {
 
   const saveJob = async () => {
     if (sourceIsLoading || status === 'saving') return;
+    const groupedError = groupedCaptionError(jobConfig.config.process[0]);
+    if (groupedError) { alert(groupedError); return; }
     setStatus('saving');
 
     apiClient

@@ -40,9 +40,9 @@ def preview(payload):
     except (ImportError, OSError):
         return {'error': 'The pinned Kohaku trainer caption parser is unavailable.', 'unavailable': True}
     try:
-        result = parser.variants(caption)
+        result = parser.variants(caption, profile='subject_first_v1')
     except (ValueError, TypeError, RecursionError):
-        return {'error': 'Use valid Prompt Poker JSON or labelled text with a Prompt and explicit tag fields such as Mode or Additional Tags.'}
+        return {'error': 'Use valid Prompt Poker JSON or labelled text with a Prompt field.'}
     return {'condensed': result['condensed'], 'tags': result['tags']}
 
 

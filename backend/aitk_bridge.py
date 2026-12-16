@@ -1735,7 +1735,7 @@ def inspect_job(job):
             errors.append('The FP32 residual fix is only mapped for the validated FP16 profile')
         if draft.get('ELEMENT_BOOST') and draft.get('ELEMENT_BOOST_AREA', 'head') not in ('face', 'head'):
             errors.append('Only face and head Element boost regions are currently available')
-        verified_options = {'TEXT_ENCODER', 'PLATO_CONFIG', 'PLATO_KEY', 'VAE', 'TEXT_ENCODE',
+        verified_options = {'GROUPED_CAPTION_VIEWS', 'ALLOW_GROUPED_CAPTION_REASSIGN', 'TEXT_ENCODER', 'PLATO_CONFIG', 'PLATO_KEY', 'VAE', 'TEXT_ENCODE',
                             'STREAM', 'STREAM_RESIDENT', 'BASE_PRECISION', 'FP16_FIX', 'NUM_WORKERS',
                             'DATA_SCAN_WORKERS', 'TUNE', 'SAMPLE_AT_START', 'METRICS_LEVEL',
                             'SDA_ENABLED', 'SDA_ANCHOR_WEIGHT', 'SDA_DIVERSITY_WEIGHT',

@@ -17,4 +17,26 @@ These are representative validations using synthetic data, a separate queue and 
 
 Existing supported Base Edit profiles remain in the interface. Expanding them, adding SFT, Orbit, Orbit VQ, and additional low-bit text encoder modes is not part of this release.
 
-**Caption prep:** Open Datasets > Caption prep to paste one structured Prompt Poker caption (labelled text or JSON). Preview, copy, or download the native condensed and tag variants. The original is not modified; these previews are before any job-specific trigger processing or dropout. No model, dataset scan, or training job is used.
+**Caption prep:** Open Datasets > Caption prep to paste one structured Prompt Poker caption (labelled text or JSON). Preview, copy, or download condensed captions and hybrid tags without changing the original. The grouped training setting uses this same parser; its short tag vocabulary is intentionally limited. No model or training job is used by the preview.
+
+### Multi-resolution captions (opt in)
+
+In **Datasets → Additional Kohaku options**, turn on **Multi-resolution captions**.
+The high resolution follows the job target; enter two distinct smaller sizes.
+Assign Original, Condensed, or Tags to each one independently. Each update uses
+three views of one source image, preserving the crop, with equal loss per view.
+This is sequential accumulation, not a packed batch of three. No dataset files are rewritten.
+
+The first verified profile is single-GPU MOSS Base LoRA, BF16 MSE, non-fused AdamW.
+Grouped mode uses batch one, accumulation three, square crops, zero workers and no
+caption dropout or text/latent caches. Other auxiliary objectives and scheduling
+features are not covered by the first profile. For a caption-only change after a
+checkpoint, keep the resolution sizes fixed and enable **Allow an intentional
+caption reassignment on resume**. The checkpoint records the change. Unrelated
+settings are still guarded. Off by default; existing jobs keep their behaviour.
+
+Verified on one RTX 3090 with synthetic 64/96/128-pixel views: save, resume with all
+three captions reassigned, preserved and advanced optimizer state, and final LoRA
+matching the checkpoint export. Separately verified setting persistence in the
+browser, the 1024 high-slot policy and CPU validation of the real job bridge.
+This is functional verification, not a real-data training-quality benchmark.

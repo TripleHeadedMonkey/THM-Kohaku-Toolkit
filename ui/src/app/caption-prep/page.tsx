@@ -64,7 +64,7 @@ export default function CaptionPrep() {
     </TopBar>
     <MainContent>
       <div className="mx-auto w-full max-w-5xl space-y-4 p-4">
-        <p className="text-gray-300">Paste one structured Prompt Poker caption as labelled text or JSON. This uses Kohaku’s deterministic extraction, before job-specific trigger replacement and dropout. It does not read or change dataset files.</p>
+        <p className="text-gray-300">Paste one structured Prompt Poker caption as labelled text or JSON. The condensed caption keeps subject details in source order. Tags mix short labels with selected brief phrases. The grouped training option uses the same parser. This preview does not read or change dataset files.</p>
         <form onSubmit={prepare} className="space-y-3">
           <label className="block space-y-1">
             <span className="font-semibold text-gray-100">Original caption</span>

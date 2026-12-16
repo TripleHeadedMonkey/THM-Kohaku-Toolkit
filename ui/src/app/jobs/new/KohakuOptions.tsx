@@ -1,6 +1,7 @@
 'use client';
 import { JobConfig } from '@/types';
 import { useEffect, useState } from 'react';
+import { groupedTarget, makeViews, groupedChoices, groupedLabels, groupedCaptionError, type CaptionView, type CaptionChoice, type GroupedCaptionViews } from './groupedCaptionConfig';
 
 type Option = { key: string; label: string; kind: 'boolean' | 'number' | 'text' | 'choice'; choices?: string[] };
 const options: Record<string, Option[]> = {
@@ -82,12 +83,24 @@ export default function KohakuOptions({group, jobConfig, setJobConfig}: {
   group: 'model' | 'training' | 'dataset'; jobConfig: JobConfig;
   setJobConfig: (value: any, key: string) => void;
 }) {
-  const current = jobConfig.config.process[0].kohaku_options || {};
+  const process = jobConfig.config.process[0];
+  const current = process.kohaku_options || {};
+  const target = groupedTarget(process);
+  const grouped = current.GROUPED_CAPTION_VIEWS as GroupedCaptionViews | undefined;
   const change = (key: string, value: unknown) => {
     const next = {...current};
     if (value === '' || value === undefined) delete next[key]; else next[key] = value;
     setJobConfig(next, 'config.process[0].kohaku_options');
   };
+  const updateView = (index: number, patch: Partial<CaptionView>) => {
+    if (!grouped) return;
+    const views = grouped.views.map((view, i) => i === index ? { ...view, ...patch } : view);
+    views[2] = { ...views[2], resolution: target };
+    change('GROUPED_CAPTION_VIEWS', { enabled: true, views });
+  };
+  useEffect(() => {
+    if (target && grouped?.views?.length === 3 && grouped.views[2].resolution !== target) updateView(2, {});
+  }, [target, grouped]);
   const encoderSettings = current.TEXT_ENCODE && typeof current.TEXT_ENCODE === 'object' && !Array.isArray(current.TEXT_ENCODE)
     ? current.TEXT_ENCODE as Record<string, unknown> : {};
   const changeEncoder = (key: string, value: string) => {
@@ -112,6 +125,39 @@ export default function KohakuOptions({group, jobConfig, setJobConfig}: {
         </>}
       </label>)}
       {group === 'dataset' && <>
+        <fieldset className="col-span-full flex flex-col gap-2 rounded border border-gray-600 p-3">
+          <legend>Multi-resolution captions</legend>
+          <label><input type="checkbox" checked={Boolean(grouped)} disabled={!target && !grouped}
+            onChange={event => {
+              if (event.target.checked) change('GROUPED_CAPTION_VIEWS', makeViews(target));
+              else {
+                const next = { ...current };
+                delete next.GROUPED_CAPTION_VIEWS;
+                delete next.ALLOW_GROUPED_CAPTION_REASSIGN;
+                setJobConfig(next, 'config.process[0].kohaku_options');
+              }
+            }} /> Train three views of the same image in one update</label>
+          {!target && <p className="text-xs text-gray-400">Set one shared dataset target resolution first.</p>}
+          {grouped?.views?.length === 3 && <>
+            {grouped.views.map((view, i) => <div className="flex flex-wrap items-center gap-2" key={i}>
+              <label>{['Low resolution', 'Medium resolution', 'High (job target)'][i]}{' '}
+                <input type="number" min={16} max={i === 2 ? target : target - 16} step={16}
+                  className="rounded bg-gray-800"
+                  readOnly={i === 2} value={i === 2 ? target : view.resolution || ''}
+                  onChange={e => updateView(i, { resolution: Number(e.target.value) })} />
+              </label>
+              <label>{['Low caption', 'Medium caption', 'High caption'][i]}{' '}
+                <select className="rounded bg-gray-800" value={view.caption}
+                  onChange={e => updateView(i, { caption: e.target.value as CaptionChoice })}>
+                  {groupedChoices.map(c => <option value={c} key={c}>{groupedLabels[c]}</option>)}
+                </select>
+              </label>
+            </div>)}
+            <label><input type="checkbox" checked={current.ALLOW_GROUPED_CAPTION_REASSIGN === true}
+              onChange={e => change('ALLOW_GROUPED_CAPTION_REASSIGN', e.target.checked ? true : undefined)} /> Allow an intentional caption reassignment on resume (same resolution sizes)</label>
+            {groupedCaptionError(process) && <p role="alert" className="text-sm text-red-300">{groupedCaptionError(process)}</p>}
+          </>}
+        </fieldset>
         <p className="text-xs text-gray-400">MOSS caption options can use multiple workers on supported profiles. Some combinations with resolution schedules, upscaling, regularization or text-encoder training still require 0.</p>
         <StructuredOption label="Resolution schedule" value={current.RESOLUTION_SCHEDULE} onChange={value => change('RESOLUTION_SCHEDULE', value)} />
         <StructuredOption label="Caption priority schedule" value={current.CAPTION_PRIORITY_SCHEDULE} onChange={value => change('CAPTION_PRIORITY_SCHEDULE', value)} />

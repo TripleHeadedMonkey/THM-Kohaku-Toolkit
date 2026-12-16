@@ -29,7 +29,7 @@ def resume_recipe(settings,compat):
     # Default to guarding new training knobs as they are added. Only settings
     # that do not determine training updates are deliberately excluded.
     ignored={'OUTPUT_DIR','RUN_NAME','CACHE_DIR','RESUME','STEPS',
-             'SAVE_EVERY','METRICS_EVERY','VALIDATE_EVERY'} | PREVIEW_ONLY | OUTPUT_ONLY
+             'SAVE_EVERY','METRICS_EVERY','VALIDATE_EVERY','ALLOW_GROUPED_CAPTION_REASSIGN'} | PREVIEW_ONLY | OUTPUT_ONLY
     compat_ignored={'preview_format','strict_resume_recipe','resume_lr_override','resume_control_changes','adapter_export_dtype','adapter_export_style','ema_artifacts',
                     'periodic_preview_start','preview_options','validation_items_active',
                     'first_preview','preview_on_resume','official_moss_edit_preview','official_moss_edit_vision_preview',
@@ -45,11 +45,12 @@ def resume_recipe(settings,compat):
 
 
 class RecipeParts:
-    def __init__(self,inner,recipe,strict,controls=(),assets=None):
+    def __init__(self,inner,recipe,strict,controls=(),assets=None,grouped_swap=None):
         self.inner,self.recipe,self.strict=inner,recipe,strict
         self.controls=tuple(controls)
         self.applied=[]
         self.assets=assets
+        self.grouped_swap=grouped_swap
 
     def __getattr__(self,name):
         return getattr(self.inner,name)
@@ -90,6 +91,11 @@ class RecipeParts:
             changed=sorted(k for k in set(saved)|set(current)
                            if k not in saved or k not in current or saved[k]!=current[k])
             permit={SAFE_CONTROLS[key]:key for key in self.controls}
+            grouped_key='trainer.GROUPED_CAPTION_VIEWS'
+            if grouped_key in changed and self.grouped_swap is not None:
+                from kohakumoss.training.grouped_checkpoint import KEY as NATIVE_GROUPED_KEY, require_same_grouped_recipe
+                require_same_grouped_recipe(metadata.get(NATIVE_GROUPED_KEY), self.grouped_swap, allow_reassign=True)
+                permit[grouped_key]='grouped_caption_reassign'
             blocked=[field for field in changed if field not in permit]
             if blocked:
                 raise ValueError('Strict resume differs in: '+', '.join(blocked)+'. Use the saved training settings or start a new run.')
@@ -109,9 +115,14 @@ def strict_resume_recipe(entry,settings,compat):
     from skins.checkpoint_assets import fingerprint_assets
     old=entry._parts
 
+    grouped_swap=None
+    if settings.get('ALLOW_GROUPED_CAPTION_REASSIGN') is True:
+        from kohakumoss.training.grouped_checkpoint import grouped_recipe
+        grouped_swap=grouped_recipe(settings.get('GROUPED_CAPTION_VIEWS'), settings.get('SIZE_STEP',16))
+
     def parts(ctx,live,names):
         return RecipeParts(old(ctx,live,names),lambda: resume_recipe(settings,compat),bool(compat.get('strict_resume_recipe')),
-                           compat.get('resume_control_changes',()),fingerprint_assets(settings))
+                           compat.get('resume_control_changes',()),fingerprint_assets(settings),grouped_swap=grouped_swap)
 
     entry._parts=parts
     try:

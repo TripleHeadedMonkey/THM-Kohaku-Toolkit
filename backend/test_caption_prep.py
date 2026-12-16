@@ -20,14 +20,17 @@ def main():
                                  'additional_tags': ['blue glaze', 'warm light']})]
     for text in payloads:
         original = text
-        wanted = parser.variants(text)
+        wanted = parser.variants(text, profile='subject_first_v1')
         assert preview({'caption': text}) == {k: wanted[k] for k in ('condensed', 'tags')}
         assert text == original
+    hybrid = preview({'caption': 'Mode: Photography\nPrompt: A woman kneels beside a bench.\n\nShe wears a green jacket.'})
+    assert hybrid['tags'].startswith('Photography, 1girl, kneeling')
+    assert 'beside a bench' in hybrid['tags'] and 'green jacket' in hybrid['tags']
     prepared = preview({'caption': TEXT})
     assert 'notebook' not in prepared['condensed']
     assert 'Reflections' not in prepared['condensed']
     assert 'blue ceramic mug, warm desk lamp, soft shadows' in prepared['tags']
-    for malformed in ('not structured', '{"mode":', 'Mode: Photography', 'Prompt: A mug.'):
+    for malformed in ('not structured', '{"mode":', 'Mode: Photography'):
         assert 'error' in preview({'caption': malformed})
     for invalid in ({'caption': 'é' * 32769}, {'caption': ''}, {'caption': TEXT, 'path': 'not accepted'},
                     {'caption': '\ud800'}, None, {'caption': ['bad type']}):
