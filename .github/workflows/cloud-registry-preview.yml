@@ -1,6 +1,6 @@
 name: Cloud registry preview
 # This branch publishes opt-in preview artifacts; leave the stable image untouched.
-# Build the Runpod workspace repair as its own immutable preview.
+# Build the preview containing model setup and nested Kohaku export downloads.
 on:
   workflow_dispatch:
   push:
@@ -23,6 +23,8 @@ jobs:
         run: |
           bash -n cloud/entrypoint.sh && bash -n cloud/start-services.sh
           docker build --platform linux/amd64 -f cloud/Dockerfile --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" --label "org.opencontainers.image.revision=${GITHUB_SHA}" -t "${IMAGE}:cloud-${GITHUB_SHA}" .
+      - name: Verify packaged checkpoint exports without a GPU
+        run: docker run --rm --entrypoint node "${IMAGE}:cloud-${GITHUB_SHA}" --test /opt/thm/ui/tests/jobArtifacts.test.mjs
       - name: Publish immutable preview tag
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
