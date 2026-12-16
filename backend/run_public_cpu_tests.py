@@ -11,7 +11,7 @@ BASIC = (
     "test_core.py", "test_plugins.py", "test_job_store.py",
     "test_checkpoint_assets.py", "test_compile_profile.py",
     "test_native_location.py", "test_host_settings.py", "test_preview_options.py",
-    "test_aitk_asset_resolver.py", "test_ui_launcher.py", "test_aitk_outputs.py",
+    "test_aitk_asset_resolver.py", "test_moss_starter_assets.py", "test_ui_launcher.py", "test_aitk_outputs.py",
     "test_kohaku_features.py", "test_detector_environment.py",
 )
 RUNTIME = (

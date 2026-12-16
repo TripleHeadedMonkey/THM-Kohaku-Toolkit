@@ -470,6 +470,12 @@ def inspect_job(job):
         if 'name_or_path' not in model and arch in ('moss_image','moss_image:base','moss_image:edit','moss_image:base_edit'):
             base=arch in ('moss_image:base','moss_image:base_edit')
             model['name_or_path']='OpenMOSS-Team/MOSS-Image-'+('Base' if base else 'SFT')
+        from engines.moss_starter_assets import normalize_model_page, setup_supported
+        original_model = model.get('name_or_path')
+        try:
+            model['name_or_path'] = normalize_model_page(original_model)
+        except ValueError as exc:
+            errors.append(str(exc))
         for key in sorted(set(model) - {'arch', 'name_or_path', 'quantize', 'quantize_te', 'model_kwargs', 'qtype', 'qtype_te', 'low_vram',
                                         'compile', 'block_compile', 'layer_offloading', 'layer_offloading_text_encoder_percent', 'layer_offloading_transformer_percent', 'te_name_or_path', 'vae_path'}):
             errors.append('Unmapped model setting: ' + key)
@@ -518,13 +524,23 @@ def inspect_job(job):
                                        model_kwargs.get('text_encoder_path') if isinstance(model_kwargs,dict) else None)
         imported_vae = component_path('VAE', model.get('vae_path'))
         default_convrot_text = ''
+        starter_setup = setup_supported(model.get('name_or_path'), {
+            'model_asset_variant': 'base' if arch == 'moss_image:base' else 'sft',
+            'convrot_transformer': transformer_convrot, 'convrot_text': text_convrot,
+            'official_moss_edit': (isinstance(model_kwargs, dict) and model_kwargs.get('edit') is True)
+                                  or explicit_assets.get('EDIT_TRAINING') is True,
+        })
+        if isinstance(original_model, str) and '://' in original_model:
+            from engines.aitk_asset_resolver import alias_file
+            if not alias_file(model.get('name_or_path'))[0]:
+                errors.append('This Hugging Face repository has no supported MOSS layout. Select existing compatible local model files.')
         if text_convrot and not explicit_assets.get('TEXT_ENCODER') and not imported_text:
             from engines.host_settings import default_convrot_text_encoder
             try:
                 default_convrot_text = default_convrot_text_encoder()
             except ValueError as exc:
                 errors.append(str(exc))
-            if not default_convrot_text:
+            if not default_convrot_text and not starter_setup:
                 errors.append('Select an existing ConvRot text encoder in the Kohaku model options or configure a host default')
         if text_w4 and not explicit_assets.get('TEXT_ENCODER') and not imported_text:
             errors.append('Select an existing W4A8 text encoder in the Kohaku model options')

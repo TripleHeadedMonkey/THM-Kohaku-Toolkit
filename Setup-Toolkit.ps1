@@ -99,7 +99,9 @@ if ($DownloadBaseModels) {
     if (([IO.DriveInfo]::new([IO.Path]::GetPathRoot($ModelsHome))).AvailableFreeSpace -lt 20GB) {
         throw 'Choose a models drive with at least 20 GiB free, or reuse a local models folder.'
     }
-    Run $hf @('download','Comfy-Org/MOSS-Image','diffusion_models/moss_image_base_int8_convrot.safetensors','text_encoders/qwen3.5_9b_int8_convrot.safetensors','vae/flux2-vae_small.safetensors','--local-dir',$ModelsHome)
+    $catalog = Get-Content -Raw -LiteralPath (Join-Path $root 'backend\engines\moss_starter_assets.json') | ConvertFrom-Json
+    $assets = @($catalog.files.WEIGHTS.path, $catalog.files.TEXT_ENCODER.path, $catalog.files.VAE.path)
+    Run $hf (@('download', $catalog.repo, '--revision', $catalog.revision) + $assets + @('--local-dir', $ModelsHome))
 }
 if ($ModelsHome) {
     $ModelsHome = (Resolve-Path -LiteralPath $ModelsHome).Path

@@ -95,8 +95,13 @@ class KohakuMossEngine:
         if problems:
             return {'ok': False, 'errors': problems}
         from engines.aitk_asset_resolver import resolve_assets
+        from engines.moss_starter_assets import asset_plan
         try:
-            settings=resolve_assets(request.get('settings') or {},compat)
+            raw_settings = request.get('settings') or {}
+            assets = asset_plan(raw_settings, compat)
+            if assets is not None and assets[1]:
+                return {'ok': True, 'errors': [], 'model_assets_pending': assets[1]}
+            settings = resolve_assets(assets[0] if assets is not None else raw_settings, compat)
             self.check_prepared_quantized_assets(settings, compat)
             if compat.get('full_base_adafactor'):
                 from skins.full_base_adafactor import file_budget
@@ -123,15 +128,21 @@ class KohakuMossEngine:
             raise ValueError('A progress store is required to execute a job')
         from engines.aitk_asset_resolver import resolve_assets
         compat = request.get('compat', {})
-        settings = resolve_assets(request.get('settings') or {}, compat)
+        from engines.moss_starter_assets import asset_plan, download_assets
+        problems = self.caption_policy_problems(compat)
+        if problems:
+            raise ValueError('; '.join(problems))
+        raw_settings = request.get('settings') or {}
+        assets = asset_plan(raw_settings, compat)
+        if assets is not None:
+            raw_settings = download_assets(assets, request.get('approved_model_downloads'),
+                                           report=lambda info: self.progress_store.update(info=info))
+        settings = resolve_assets(raw_settings, compat)
         if compat.get('full_base_adafactor'):
             from skins.full_base_adafactor import file_budget
             file_budget(settings)
         if compat.get('resume_lr_override') is not None and not settings.get('RESUME'):
             raise ValueError('Resume learning rate override is only available for a job with a resume checkpoint')
-        problems = self.caption_policy_problems(compat)
-        if problems:
-            raise ValueError('; '.join(problems))
         checked = self.validate(settings)
         if not checked['ok']:
             raise ValueError('; '.join(checked['errors']))

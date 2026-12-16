@@ -281,7 +281,7 @@ export default function SimpleJob({
                 }
                 setJobConfig(value, 'config.process[0].model.name_or_path');
               }}
-              placeholder=""
+              placeholder="Local path, Hugging Face repo ID, or model page link"
               required
             />
             {modelArch?.additionalSections?.includes('model.assistant_lora_path') && (
