@@ -1,10 +1,9 @@
 import React from 'react';
 import useFilesList from '@/hooks/useFilesList';
-import Link from 'next/link';
 import { Loader2, AlertCircle, Download, Box, Brain } from 'lucide-react';
 
 export default function FilesWidget({ jobID }: { jobID: string }) {
-  const { files, status, refreshFiles } = useFilesList(jobID, 5000);
+  const { files, status } = useFilesList(jobID, 5000);
 
   const cleanSize = (size: number) => {
     if (size < 1024) {
@@ -44,12 +43,12 @@ export default function FilesWidget({ jobID }: { jobID: string }) {
 
         {['success', 'refreshing'].includes(status) && (
           <div className="space-y-1">
-            {files.map((file, index) => {
-              const fileName = file.path.split('/').pop() || '';
-              const nameWithoutExt = fileName.replace('.safetensors', '');
+            {files.map((file) => {
+              const fileName = file.path.split(/[/\\]/).pop() || '';
+              const label = (file.label || fileName).replace(/\.safetensors$/i, '');
               return (
                 <a
-                  key={index}
+                  key={file.path}
                   target="_blank"
                   href={`/api/files/${encodeURIComponent(file.path)}`}
                   className="group flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-gray-800 transition-all duration-200"
@@ -59,7 +58,7 @@ export default function FilesWidget({ jobID }: { jobID: string }) {
                     <div className="flex flex-col min-w-0">
                       <div className="flex text-sm text-gray-200">
                         <span className="overflow-hidden text-ellipsis direction-rtl whitespace-nowrap">
-                          {nameWithoutExt}
+                          {label}
                         </span>
                       </div>
                       <span className="text-xs text-gray-500">.safetensors</span>

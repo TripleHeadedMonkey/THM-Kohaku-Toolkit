@@ -6,6 +6,7 @@ import { apiClient } from '@/utils/api';
 interface FileObject {
   path: string;
   size: number;
+  label?: string;
 }
 
 export default function useFilesList(jobID: string, reloadInterval: null | number = null) {
