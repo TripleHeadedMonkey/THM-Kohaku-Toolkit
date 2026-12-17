@@ -2,6 +2,22 @@
 
 An AI Toolkit-style local interface for training MOSS-Image with KohakuMossTrainer. The agreed MOSS Base release scope passed its verification checklist. Some setting combinations are deliberately gated. Orbit, Orbit VQ, and additional low-bit text-encoder work are deferred.
 
+## MOSS Base full fine-tuning benchmark
+
+In one matched RTX 3090 test, THM Kohaku Toolkit used **7.91 GiB less peak VRAM (37% less)** than [Ostris AI Toolkit](https://github.com/ostris/ai-toolkit/tree/012d09f), with about 1.9 GiB more peak system RAM above idle. Kohaku was faster per step after warm-up, but the short runs took about the same time including setup.
+
+| Metric | THM Kohaku Toolkit | Ostris AI Toolkit |
+| --- | ---: | ---: |
+| Highest sampled whole-card VRAM | 13.55 GiB | 21.46 GiB |
+| Peak PyTorch reserved VRAM | 12.90 GiB | 21.01 GiB |
+| Warm step time | 3.37 s | ~4.0 s |
+| Peak extra system RAM above idle | ~15.5 GiB | ~13.6 GiB |
+| Six-step job time, including setup | 53.6 s | 53.1 s |
+
+Both trainers completed six full fine-tuning updates on Windows with the same BF16 MOSS-Image Base transformer, frozen INT8 ConvRot text encoder, VAE, and two synthetic test images at 768 × 768. Both used batch size 1, gradient accumulation 1, fused Adafactor, a constant learning rate of `1e-4`, and gradient checkpointing. Latent and text caches, previews, and checkpoint saves were disabled.
+
+Whole-card VRAM was sampled from launch to exit, so brief spikes may not appear in the readings. The trainers use different optimizer implementations and memory-management paths. This test compares the two tested configurations, not image quality or a universal minimum VRAM requirement.
+
 ## Windows setup
 
 Run `Install-Toolkit.cmd` from a checkout. It installs the pinned [THM KohakuMossTrainer fork](https://github.com/TripleHeadedMonkey/KohakuMossTrainer) or reuses a compatible copy you select, then installs and builds the Toolkit. See [Windows setup and verification status](docs/INSTALL_WINDOWS.md). The original upstream repo is credited below, but it is not the installer target.
