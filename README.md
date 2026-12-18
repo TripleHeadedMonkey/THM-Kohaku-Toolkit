@@ -2,6 +2,35 @@
 
 An AI Toolkit-style local interface for training MOSS-Image with KohakuMossTrainer. The agreed MOSS Base release scope passed its verification checklist. Some setting combinations are deliberately gated. Orbit, Orbit VQ, and additional low-bit text-encoder work are deferred.
 
+## MOSS full fine-tuning benchmarks
+
+On a Windows RTX 3090, THM Kohaku Toolkit peaked at **13.55 GiB** for the matched 768px Base run, compared with **21.46 GiB** for [Ostris AI Toolkit](https://github.com/ostris/ai-toolkit/tree/012d09f). An experimental Kohaku block-swapping profile completed 512px Base full fine-tuning at **7.74 GiB** with an allocator cap used only for validation.
+
+### 768 × 768 trainer comparison
+
+| Workload | Trainer | Transformer offload | Sampled peak VRAM | Warm step | Completed updates |
+| --- | --- | --- | ---: | ---: | ---: |
+| Base | THM Kohaku Toolkit | Off | 13.55 GiB | 3.37 s | 6/6 |
+| Base | Ostris AI Toolkit | Off | 21.46 GiB | ~4.0 s | 6/6 |
+| Base | Ostris AI Toolkit | 50% of layers | 17.38 GiB | ~18–19 s | 6/6 |
+| Base Edit | THM Kohaku Toolkit | Off | 15.94 GiB | 14.68 s | 6/6 |
+| Base Edit | Ostris AI Toolkit | Off | 23.66 GiB before OOM | — | 0/6 |
+| Base Edit | Ostris AI Toolkit | 50% of layers | 21.01 GiB | ~21 s | 6/6 |
+
+### Experimental Kohaku low-VRAM profile
+
+| Workload | Resolution | PyTorch allocator cap | Sampled peak VRAM | Warm step |
+| --- | --- | ---: | ---: | ---: |
+| Base | 768 × 768 | None | 8.08 GiB | 6.45 s |
+| Base | 768 × 768 | 7.5 GiB | 8.07 GiB | 7.57 s |
+| Base | 512 × 512 | None | 7.85 GiB | 5.62 s |
+| Base | 512 × 512 | 7.5 GiB | 7.74 GiB | 5.76 s |
+| Base Edit | 512 × 512 | None | 8.20 GiB | 10.49 s |
+
+All experimental runs in this table completed six updates, with an audit of all 252 streamed tensors. The 512px Base runs used about 29 GiB of additional system RAM above idle; the 512px Edit run used about 32 GiB. This block-swapping profile is a prototype, not a released preset. The cap was applied only to test runs, not to the profile. These are RTX 3090 measurements, **not verification on a physical 8 GB GPU**.
+
+For each comparison, the trainers used the same BF16 MOSS-Image Base transformer, frozen INT8 text encoder, VAE, and synthetic inputs, with two references per target in Edit mode. Runs used batch size and gradient accumulation of one, fused Adafactor, a constant learning rate of `1e-4`, and no latent/text caches, previews, or checkpoint saves. Optimizer implementations and memory placement differ by trainer. VRAM figures are sampled whole-card peaks from launch to exit and may miss brief spikes. These tests measure memory and step time, not training quality or checkpoint resume.
+
 ## Windows setup
 
 Run `Install-Toolkit.cmd` from a checkout. It installs the pinned [THM KohakuMossTrainer fork](https://github.com/TripleHeadedMonkey/KohakuMossTrainer) or reuses a compatible copy you select, then installs and builds the Toolkit. See [Windows setup and verification status](docs/INSTALL_WINDOWS.md). The original upstream repo is credited below, but it is not the installer target.
