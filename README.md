@@ -11,13 +11,16 @@ On a Windows RTX 3090, THM Kohaku Toolkit peaked at **13.55 GiB** for the matche
 | Workload | Trainer | Transformer offload | Sampled peak VRAM | Warm step | Completed updates |
 | --- | --- | --- | ---: | ---: | ---: |
 | Base | THM Kohaku Toolkit | Off | 13.55 GiB | 3.37 s | 6/6 |
+| Base | THM Kohaku Toolkit | Prototype: two-block swap | 8.08 GiB | 6.45 s | 6/6 |
 | Base | Ostris AI Toolkit | Off | 21.46 GiB | ~4.0 s | 6/6 |
 | Base | Ostris AI Toolkit | 50% of layers | 17.38 GiB | ~18–19 s | 6/6 |
 | Base Edit | THM Kohaku Toolkit | Off | 15.94 GiB | 14.68 s | 6/6 |
 | Base Edit | Ostris AI Toolkit | Off | 23.66 GiB before OOM | — | 0/6 |
 | Base Edit | Ostris AI Toolkit | 50% of layers | 21.01 GiB | ~21 s | 6/6 |
 
-### Experimental Kohaku low-VRAM profile
+### Experimental Kohaku transformer offloading
+
+Kohaku's prototype swaps trainable transformer blocks between host RAM and the GPU, keeping two weight slots on the GPU. This is a different offloading mechanism from Ostris's layer-percentage setting.
 
 | Workload | Resolution | PyTorch allocator cap | Sampled peak VRAM | Warm step |
 | --- | --- | ---: | ---: | ---: |
@@ -26,6 +29,9 @@ On a Windows RTX 3090, THM Kohaku Toolkit peaked at **13.55 GiB** for the matche
 | Base | 512 × 512 | None | 7.85 GiB | 5.62 s |
 | Base | 512 × 512 | 7.5 GiB | 7.74 GiB | 5.76 s |
 | Base Edit | 512 × 512 | None | 8.20 GiB | 10.49 s |
+| Base Edit | 512 × 512 | 7.5 GiB | 7.98 GiB | 10.86 s |
+
+At the same 512 × 512 Edit resolution, regular Kohaku without transformer offload peaked at **14.58 GiB / 7.93 s per warm step**. The uncapped offload prototype used **8.20 GiB / 10.49 s**, with the same two references per target.
 
 All experimental runs in this table completed six updates, with an audit of all 252 streamed tensors. The 512px Base runs used about 29 GiB of additional system RAM above idle; the 512px Edit run used about 32 GiB. This block-swapping profile is a prototype, not a released preset. The cap was applied only to test runs, not to the profile. These are RTX 3090 measurements, **not verification on a physical 8 GB GPU**.
 
