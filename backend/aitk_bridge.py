@@ -1079,7 +1079,7 @@ def inspect_job(job):
         if 'kohaku_options' in process:
             from skins.kohaku_features import merge
             try:
-                draft = merge(draft, {k:v for k,v in process['kohaku_options'].items() if k not in {'ELEMENT_BOOST_MODEL_ROOT','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL'}})
+                draft = merge(draft, {k:v for k,v in process['kohaku_options'].items() if k not in {'ELEMENT_BOOST_MODEL_ROOT','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE'}})
             except UnsupportedSettings as exc:
                 errors.append(str(exc))
         if official_edit is not None:
@@ -1752,7 +1752,7 @@ def inspect_job(job):
                             'KANDINSKY_UPSCALE', 'KANDINSKY_MODEL', 'KANDINSKY_REVISION',
                             'KANDINSKY_CREATIVITY', 'KANDINSKY_PYTHON', 'KANDINSKY_WEIGHTS',
                             'ELEMENT_BOOST', 'ELEMENT_BOOST_AREA', 'ELEMENT_BOOST_WEIGHT', 'ELEMENT_BOOST_MODEL_ROOT',
-                            'ELEMENT_BOOST_STEPS_PER_EPOCH', 'ELEMENT_BOOST_DETECTOR_PYTHON','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL'}
+                            'ELEMENT_BOOST_STEPS_PER_EPOCH', 'ELEMENT_BOOST_DETECTOR_PYTHON','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE'}
         additional_options = set(process.get('kohaku_options', {})) - verified_options
         if additional_options:
             errors.append('Kohaku features not yet validated through the queue: ' + ', '.join(sorted(additional_options)))
@@ -1859,9 +1859,17 @@ def inspect_job(job):
         low_vram_full=process.get('kohaku_options', {}).get('LOW_VRAM_FULL', False)
         if type(low_vram_full) is not bool or (low_vram_full and not full_profile):
             errors.append('LOW_VRAM_FULL is a boolean and only applies to Full Model training')
+        attention_backend=process.get('kohaku_options', {}).get('TRAIN_ATTENTION_BACKEND','preset')
+        allow_attention_change=process.get('kohaku_options', {}).get('ALLOW_RESUME_ATTENTION_CHANGE',False)
+        if type(allow_attention_change) is not bool or (allow_attention_change and not full_profile):
+            errors.append('Allowing a training attention change requires Full Model training and a boolean opt-in')
+        if attention_backend not in ('preset','auto','math','efficient','efficient_strict','cudnn'):
+            errors.append('Unsupported MOSS training attention backend')
+        elif attention_backend != 'preset' and not full_profile:
+            errors.append('Training attention selection requires Full Model training')
         if full_profile:
             ordinary_keys={'TEXT_ENCODER','TEXT_ENCODE','VAE','DATA_SCAN_WORKERS','NUM_WORKERS',
-                           'TUNE','METRICS_LEVEL','STRICT_RESUME_RECIPE','BASE_PRECISION'}
+                           'TUNE','METRICS_LEVEL','STRICT_RESUME_RECIPE','BASE_PRECISION','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE'}
             opts=process.get('kohaku_options',{})
             source_resolutions=[d.get('resolution',[]) for d in process['datasets']]
             if low_vram_full:
@@ -1912,6 +1920,10 @@ def inspect_job(job):
                              MEMORY_PROFILE='manual',STREAM='off',STREAM_RESIDENT=None,OPTIM_STATE='gpu',
                              GRAD_OFFLOAD=False,FUSED_STEP=True,CHECKPOINT='block',GRAD_CLIP=0.,KEEP_LAST=1,
                              CHECKPOINT_EXPORT=False,FINAL_CHECKPOINT=True,NUM_WORKERS=0,VAE_ENCODE={'memory':'offload'})
+                if attention_backend in ('auto','math','efficient','efficient_strict','cudnn'):
+                    draft['TRAIN_ATTENTION_BACKEND']=attention_backend
+                if allow_attention_change is True:
+                    draft['ALLOW_RESUME_ATTENTION_CHANGE']=True
                 if low_vram_full:
                     draft.update(STREAM='swap',STREAM_RESIDENT=2,OPTIM_STATE='stream',
                                  GRAD_OFFLOAD=True,ACT_OFFLOAD=True,STEP_RELEASE='empty_cache',

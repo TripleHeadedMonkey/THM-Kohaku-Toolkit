@@ -40,3 +40,5 @@ three captions reassigned, preserved and advanced optimizer state, and final LoR
 matching the checkpoint export. Separately verified setting persistence in the
 browser, the 1024 high-slot policy and CPU validation of the real job bridge.
 This is functional verification, not a real-data training-quality benchmark.
+
+See [Training attention](TRAINING_ATTENTION.md) for backend selection and checkpoint resume controls in Full Model jobs.

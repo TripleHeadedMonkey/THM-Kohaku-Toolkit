@@ -437,9 +437,11 @@ export default function SimpleJob({
                 const network = jobConfig.config.process[0].network;
                 const updated = value === 'lora' ? {...network, type:value}
                   : {...network, type:value, dropout:undefined, pretrained_lora_path:undefined};
-                if (value !== 'full' && mossProcess.kohaku_options?.LOW_VRAM_FULL === true) {
+                if (value !== 'full' && (mossProcess.kohaku_options?.LOW_VRAM_FULL === true || mossProcess.kohaku_options?.TRAIN_ATTENTION_BACKEND || mossProcess.kohaku_options?.ALLOW_RESUME_ATTENTION_CHANGE)) {
                   const options = {...mossProcess.kohaku_options};
                   delete options.LOW_VRAM_FULL;
+                  delete options.TRAIN_ATTENTION_BACKEND;
+                  delete options.ALLOW_RESUME_ATTENTION_CHANGE;
                   setJobConfig({...mossProcess, network:updated, kohaku_options:options},
                     'config.process[0]');
                 } else {
@@ -457,6 +459,33 @@ export default function SimpleJob({
               <div className="space-y-2 text-xs text-gray-400">
                 <p>Choose a local unquantized BF16 MOSS file. This trains and exports the backbone, not an adapter.
                   Budget about 23 GiB of free output space. This profile keeps one checkpoint and uses no gradient clipping.</p>
+                <div className="space-y-1">
+                  <label htmlFor="moss-train-attention" className="block text-gray-200">Training attention</label>
+                  <select id="moss-train-attention" aria-describedby="moss-train-attention-help"
+                    className="rounded bg-gray-800 p-2 text-gray-100"
+                    value={String(mossProcess.kohaku_options?.TRAIN_ATTENTION_BACKEND ?? 'preset')}
+                    onChange={e => setJobConfig(e.target.value, 'config.process[0].kohaku_options.TRAIN_ATTENTION_BACKEND')}>
+                    <option value="preset">Preset default</option>
+                    <option value="auto">PyTorch Auto</option>
+                    <option value="math">PyTorch Math (tiled reference)</option>
+                    <option value="efficient">PyTorch Efficient (CUDA)</option>
+                    <option value="efficient_strict">PyTorch Efficient, strict determinism (CUDA)</option>
+                    <option value="cudnn">PyTorch cuDNN (CUDA)</option>
+                  </select>
+                  {runId && <label className="block text-gray-200">
+                    <input type="checkbox" className="mr-2"
+                      checked={mossProcess.kohaku_options?.ALLOW_RESUME_ATTENTION_CHANGE === true}
+                      onChange={e => setJobConfig(e.target.checked,
+                        'config.process[0].kohaku_options.ALLOW_RESUME_ATTENTION_CHANGE')} />
+                    Allow a different attention backend when resuming
+                  </label>}
+                  <p id="moss-train-attention-help" title="Lock an attention backend for repeatable testing. A lock alone does not guarantee bitwise results. Benchmarks depend on GPU, PyTorch build and input size.">
+                    Preset default keeps the existing regular routing and low-VRAM Math. Auto lets PyTorch choose.
+                    Lock a backend for controlled comparisons. An explicit resume switch keeps the saved optimizer but can change results. Math and strict Efficient repeated in
+                    our tested setups; a lock alone is not a guarantee. Benchmark the working choices on your GPU and PyTorch
+                    build for step time, peak memory and restart repeatability. CUDA-only choices are not Intel XPU claims.
+                  </p>
+                </div>
                 <div className="flex flex-wrap gap-2">
                 {[false, true].map(lowVram => (
                 <button key={String(lowVram)} type="button"
