@@ -15,6 +15,7 @@ On a Windows RTX 3090, THM Kohaku Toolkit peaked at **13.55 GiB** for the matche
 | Base | Ostris AI Toolkit | Off | 21.46 GiB | ~4.0 s | 6/6 |
 | Base | Ostris AI Toolkit | 50% of layers | 17.38 GiB | ~18–19 s | 6/6 |
 | Base Edit | THM Kohaku Toolkit | Off | 15.94 GiB | 14.68 s | 6/6 |
+| Base Edit | THM Kohaku Toolkit | Prototype: two-block swap | 8.52 GiB | 23.66 s | 6/6 |
 | Base Edit | Ostris AI Toolkit | Off | 23.66 GiB before OOM | — | 0/6 |
 | Base Edit | Ostris AI Toolkit | 50% of layers | 21.01 GiB | ~21 s | 6/6 |
 
@@ -32,6 +33,8 @@ Kohaku's prototype swaps trainable transformer blocks between host RAM and the G
 | Base Edit | 512 × 512 | 7.5 GiB | 7.98 GiB | 10.86 s |
 
 At the same 512 × 512 Edit resolution, regular Kohaku without transformer offload peaked at **14.58 GiB / 7.93 s per warm step**. The uncapped offload prototype used **8.20 GiB / 10.49 s**, with the same two references per target.
+
+The uncapped 768 × 768 Edit offload run used one in-flight activation buffer and disabled pinned host memory to stay within system RAM. It peaked at about 31 GiB of additional system RAM. The regular and offloaded Edit runs used the same target resolution and two reference images per target.
 
 All experimental runs in this table completed six updates, with an audit of all 252 streamed tensors. The 512px Base runs used about 29 GiB of additional system RAM above idle; the 512px Edit run used about 32 GiB. This block-swapping profile is a prototype, not a released preset. The cap was applied only to test runs, not to the profile. These are RTX 3090 measurements, **not verification on a physical 8 GB GPU**.
 
