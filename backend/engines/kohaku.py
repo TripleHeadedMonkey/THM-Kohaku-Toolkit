@@ -158,7 +158,13 @@ class KohakuMossEngine:
         selected_gpu=visible_cuda_device(settings.get('DEVICES',[0]))
         if compat.get('full_base_adafactor'):
             from skins.full_base_adafactor import resident_device_budget
-            resident_device_budget(selected_gpu)
+            if settings.get('STREAM') != 'swap':
+                resident_device_budget(selected_gpu)
+            else:
+                import torch
+                free, _ = torch.cuda.mem_get_info(selected_gpu)
+                if free < 8 * 2**30:
+                    raise ValueError('Low-VRAM Full Model needs at least 8 GiB free to attempt training; 8 GB cards are not verified')
         if compat.get('convrot_transformer'):
             from engines.convrot import prepare_transformer
             self.progress_store.update(info='Preparing ConvRot transformer weights')

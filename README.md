@@ -2,6 +2,16 @@
 
 An AI Toolkit-style local interface for training MOSS-Image with KohakuMossTrainer. The agreed MOSS Base release scope passed its verification checklist. Some setting combinations are deliberately gated. Orbit, Orbit VQ, and additional low-bit text-encoder work are deferred.
 
+### 512px low-VRAM full fine-tuning
+
+In **Target**, select **Full Model (BF16 Adafactor)**, then **Apply 512px Low-VRAM settings**. The regular Full Model settings are unchanged. Choose local, unquantized MOSS BF16 weights. For Base Edit, use one dataset with two fixed reference folders and the default reference handling.
+
+The preset offloads trainable transformer blocks and their AdaFactor statistics to system RAM. It uses one GPU, batch and accumulation one, and no training previews. This trades system RAM and step time for GPU headroom. Allow about 23 GiB free on the output drive for checkpoint rotation and export. The preset does not impose a GPU allocator cap.
+
+A paused job saves model weights, optimizer state, and training random state. Use the same preset when resuming. The 512px benchmark below uses an RTX 3090; it does not establish compatibility with physical 8 GB cards, Windows driver shared-memory behavior, or long-run training quality.
+On Windows with an RTX 3090, both 512px presets passed the Toolkit job lifecycle: pause and save at step 3, resume in a fresh process, complete step 6, and open the exported safetensors file. Whole-card peak VRAM during these uncapped lifecycle runs was **7.90 GiB for Base** and **8.06 GiB for Base Edit** (two references). Each run retained about **9.19 GiB** of checkpoint files including optimizer and RNG state, plus a **9.47 GiB** export. Those are retained sizes, not peak scratch usage.
+
+This lifecycle check used the Toolkit source for this release with trainer commit `6e26d7a`. The speed benchmarks below are separate from the pause/resume and export tests.
 ## MOSS full fine-tuning benchmarks
 
 On a Windows RTX 3090, THM Kohaku Toolkit peaked at **13.55 GiB** for the matched 768px Base run, compared with **21.46 GiB** for [Ostris AI Toolkit](https://github.com/ostris/ai-toolkit/tree/012d09f). An experimental Kohaku block-swapping profile completed 512px Base full fine-tuning at **7.74 GiB** with an allocator cap used only for validation.

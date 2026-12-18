@@ -435,9 +435,16 @@ export default function SimpleJob({
               value={jobConfig.config.process[0].network?.type ?? 'lora'}
               onChange={value => {
                 const network = jobConfig.config.process[0].network;
-                setJobConfig(value === 'lora' ? {...network, type:value}
-                  : {...network, type:value, dropout:undefined, pretrained_lora_path:undefined},
-                  'config.process[0].network');
+                const updated = value === 'lora' ? {...network, type:value}
+                  : {...network, type:value, dropout:undefined, pretrained_lora_path:undefined};
+                if (value !== 'full' && mossProcess.kohaku_options?.LOW_VRAM_FULL === true) {
+                  const options = {...mossProcess.kohaku_options};
+                  delete options.LOW_VRAM_FULL;
+                  setJobConfig({...mossProcess, network:updated, kohaku_options:options},
+                    'config.process[0]');
+                } else {
+                  setJobConfig(updated, 'config.process[0].network');
+                }
               }}
               options={[
                 { value: 'lora', label: 'LoRA' },
@@ -450,19 +457,29 @@ export default function SimpleJob({
               <div className="space-y-2 text-xs text-gray-400">
                 <p>Choose a local unquantized BF16 MOSS file. This trains and exports the backbone, not an adapter.
                   Budget about 23 GiB of free output space. This profile keeps one checkpoint and uses no gradient clipping.</p>
-                <button type="button" className="rounded bg-gray-800 px-2 py-1 text-gray-100 hover:bg-gray-700"
+                <div className="flex flex-wrap gap-2">
+                {[false, true].map(lowVram => (
+                <button key={String(lowVram)} type="button"
+                  aria-pressed={(mossProcess.kohaku_options?.LOW_VRAM_FULL === true) === lowVram}
+                  className="rounded bg-gray-800 px-2 py-1 text-gray-100 hover:bg-gray-700"
                   onClick={() => setJobConfig({
                     ...mossProcess,
                     model: { ...mossProcess.model, quantize: false, layer_offloading: false },
-                    datasets: mossProcess.datasets.map(d => ({ ...d, resolution: [256] })),
+                    datasets: mossProcess.datasets.map(d => ({ ...d, resolution: [lowVram ? 512 : 256] })),
+                    kohaku_options: { ...mossProcess.kohaku_options, LOW_VRAM_FULL: lowVram },
                     train: { ...mossProcess.train, batch_size: 1, gradient_accumulation: 1, dtype: 'bf16',
                       loss_type: 'mse', do_cfg: false, diffusion_feature_extractor_path: null, target_norm_std: false, do_fft_loss: false, do_fft_velocity_equiv_weight: false, t0_loss_target: false, t0_velocity_equiv_weight: false,
                       optimizer: 'adafactor', optimizer_params: {}, lr: 0.0001, timestep_type: 'linear', max_grad_norm: 0,
-                      cache_text_embeddings: true, disable_sampling: true, train_unet: true, train_text_encoder: false },
+                      cache_text_embeddings: !lowVram, disable_sampling: true, train_unet: true, train_text_encoder: false },
                     save: { ...mossProcess.save, save_format: 'comfy', max_step_saves_to_keep: 1 },
                   }, 'config.process[0]')}>
-                  Apply tested Full Model settings
+                  {lowVram ? 'Apply 512px Low-VRAM settings' : 'Apply tested Full Model settings'}
                 </button>
+                ))}
+                </div>
+                {mossProcess.kohaku_options?.LOW_VRAM_FULL === true &&
+                  <p>Low-VRAM Full Model is opt-in. It offloads transformer blocks to system RAM,
+                    uses more RAM, and disables previews. Tested on a 3090; physical 8 GB cards are not verified.</p>}
                 <p>Sets 256px, batch/accumulation one, BF16 Adafactor at 0.0001, Linear, cached captions and no previews. {officialMossEdit ? 'Use one dataset with two fixed reference folders and default reference handling. You can choose 256px or 768px.' : 'For Base, 768px and 1024px both support one 1024px preview row with a constant schedule.'}</p>
               </div>
             )}
