@@ -40,3 +40,7 @@ A standalone trainer smoke test completed six full-weight optimizer updates at 1
 All six losses and gradient norms were finite with no skipped updates. The optimizer audit verified that all 252 streamed tensor step counters advanced on every update. The first update took **83.90 seconds**; the median for steps 3–6 was **68.97 seconds per update**. One Windows process-memory sample during training showed **4.81 GiB dedicated** and **16.01 GiB shared GPU memory**. Those are a snapshot, not peaks. This required system-memory offloading and is not a claim that the full model fits entirely in 6 GB of VRAM.
 
 The same recipe with the default optimized kernel selection reported non-finite values on this driver. That does not identify the failing operation or invalidate the previously verified LoRA path. This result is an experimental smoke test, not a claim of convergence, practical throughput, high-resolution support, checkpoint/resume support, or availability in the Toolkit UI.
+
+### Report Intel Arc results
+
+Open a [GitHub issue](https://github.com/TripleHeadedMonkey/THM-Kohaku-Toolkit/issues/new) for a compatibility report or feature request. Include the exact GPU, driver version, Windows version, PyTorch XPU version, Toolkit revision, training mode and resolution, and a short log excerpt. Say whether the job started, completed an optimizer update, or failed during resume or export. Remove private paths, dataset names, and credentials from excerpts; do not attach weights or training images.
