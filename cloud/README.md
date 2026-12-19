@@ -1,8 +1,8 @@
 # THM Kohaku Toolkit on a Runpod GPU Pod
 
-A **single-user** interactive MOSS Base trainer. It runs the same Toolkit UI and the
-same trainer fork revision as the Windows release. This is a Pod, not a
-serverless inference endpoint. Only the private UI gateway is exposed.
+A **single-user** interactive MOSS Base trainer with the THM Toolkit UI and pinned
+Kohaku trainer fork. This is a Pod, not a serverless inference endpoint.
+Only the private UI gateway is exposed.
 
 **[Open the public THM template on Runpod](https://console.runpod.io/hub/template/n2jyvfv6dz?ref=89cf2uc8)** (THM referral link; [without referral tracking](https://console.runpod.io/hub/template/n2jyvfv6dz)). Configure your own pod secret and storage before deploying. Opening the template does not launch a pod.
 

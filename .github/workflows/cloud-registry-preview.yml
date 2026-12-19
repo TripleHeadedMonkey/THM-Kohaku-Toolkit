@@ -1,10 +1,10 @@
 name: Cloud registry preview
 # This branch publishes opt-in preview artifacts; leave the stable image untouched.
-# Build the preview containing model setup and nested Kohaku export downloads.
+# Build and boot-test the fresh GitHub installer before publishing its exact image.
 on:
   workflow_dispatch:
   push:
-    branches: [cloud/runpod-preview]
+    branches: [cloud/runpod-latest-install]
     paths: [.github/workflows/cloud-registry-preview.yml]
 
 permissions:
@@ -14,7 +14,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 55
     env:
       IMAGE: ghcr.io/tripleheadedmonkey/thm-kohaku-toolkit
     steps:
@@ -25,6 +25,8 @@ jobs:
           docker build --platform linux/amd64 -f cloud/Dockerfile --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" --label "org.opencontainers.image.revision=${GITHUB_SHA}" -t "${IMAGE}:cloud-${GITHUB_SHA}" .
       - name: Verify packaged checkpoint exports without a GPU
         run: docker run --rm --entrypoint node "${IMAGE}:cloud-${GITHUB_SHA}" --test /opt/thm/ui/tests/jobArtifacts.test.mjs
+      - name: Boot-test the exact image before any registry write
+        run: bash cloud/test-fresh-container.sh "${IMAGE}:cloud-${GITHUB_SHA}"
       - name: Publish immutable preview tag
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
