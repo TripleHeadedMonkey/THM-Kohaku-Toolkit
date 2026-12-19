@@ -10,7 +10,7 @@ from aitk_job_store import CheckpointingProgress
 
 
 @contextmanager
-def progress_hook(entry, store):
+def progress_hook(entry, store, resumable=True):
     original = entry.build_callbacks
     def build(*args, **kwargs):
         bound = signature(original).bind(*args, **kwargs)
@@ -19,7 +19,7 @@ def progress_hook(entry, store):
                 or ctx.k.get('ENCODE_DEVICES')):
             raise ValueError('UI progress and pause currently require a single-GPU Kohaku run')
         runner = original(*args, **kwargs)
-        callback = CheckpointingProgress(store, bound.arguments['checkpoints'], bound.arguments['parts'])
+        callback = CheckpointingProgress(store, bound.arguments['checkpoints'], bound.arguments['parts'], resumable=resumable)
         # Kohaku's runner keeps both lists; an every-step callback belongs to both.
         runner.ordered.append(callback)
         runner.always.append(callback)

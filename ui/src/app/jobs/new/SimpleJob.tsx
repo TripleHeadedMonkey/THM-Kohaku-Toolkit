@@ -81,6 +81,11 @@ export default function SimpleJob({
   const officialMossEdit = ['moss_image:edit', 'moss_image:base_edit'].includes(jobConfig.config.process[0].model.arch);
   const mossProcess = jobConfig.config.process[0];
   const isMoss = officialMossEdit || ['moss_image', 'moss_image:base'].includes(mossProcess.model.arch);
+  const intelProfile = gpuList.some((gpu: { memoryMiB?: number }) => typeof gpu.memoryMiB === 'number');
+  const arcFullExperimental = mossProcess.network?.type === 'full' &&
+    mossProcess.kohaku_options?.ARC_XPU_FULL === true;
+  const arcFullProbe = mossProcess.network?.type === 'full' &&
+    mossProcess.kohaku_options?.ARC_XPU_FULL_PROBE === true;
   const sameFolderUnload = mossProcess.datasets.some(dataset => dataset.control_from_same_folder);
   const sameFolderMasked = Boolean(mossProcess.kohaku_options?.MASKED_TRAINING)
     || mossProcess.datasets.some(dataset => dataset.alpha_mask || dataset.mask_path);
@@ -437,10 +442,30 @@ export default function SimpleJob({
                 const network = jobConfig.config.process[0].network;
                 const updated = value === 'lora' ? {...network, type:value}
                   : {...network, type:value, dropout:undefined, pretrained_lora_path:undefined};
-                if (value !== 'full' && (mossProcess.kohaku_options?.LOW_VRAM_FULL === true || mossProcess.kohaku_options?.TRAIN_ATTENTION_BACKEND || mossProcess.kohaku_options?.ALLOW_RESUME_ATTENTION_CHANGE)) {
+                if (value === 'full' && intelProfile) {
+                  const options = {...mossProcess.kohaku_options};
+                  delete options.LOW_VRAM_FULL;
+                  delete options.ALLOW_RESUME_ATTENTION_CHANGE;
+                  setJobConfig({
+                    ...mossProcess,
+                    model: {...mossProcess.model, quantize:false, layer_offloading:false},
+                    datasets: mossProcess.datasets,
+                    network: updated,
+                    kohaku_options: {...options, ARC_XPU_FULL:true, TRAIN_ATTENTION_BACKEND:'math'},
+                    train: {...mossProcess.train, batch_size:1, gradient_accumulation:1,
+                      dtype:'bf16', loss_type:'mse', optimizer:'adafactor', optimizer_params:{},
+                      timestep_type:'linear', lr:0.0001, max_grad_norm:0, do_cfg:false,
+                      train_unet:true, train_text_encoder:false, disable_sampling:true},
+                    save: {...mossProcess.save, save_format:'comfy', max_step_saves_to_keep:1},
+                  }, 'config.process[0]');
+                  return;
+                }
+                if (value !== 'full' && (mossProcess.kohaku_options?.ARC_XPU_FULL === true || mossProcess.kohaku_options?.ARC_XPU_FULL_PROBE === true || mossProcess.kohaku_options?.LOW_VRAM_FULL === true || mossProcess.kohaku_options?.TRAIN_ATTENTION_BACKEND || mossProcess.kohaku_options?.ALLOW_RESUME_ATTENTION_CHANGE)) {
                   const options = {...mossProcess.kohaku_options};
                   delete options.LOW_VRAM_FULL;
                   delete options.TRAIN_ATTENTION_BACKEND;
+                  delete options.ARC_XPU_FULL_PROBE;
+                  delete options.ARC_XPU_FULL;
                   delete options.ALLOW_RESUME_ATTENTION_CHANGE;
                   setJobConfig({...mossProcess, network:updated, kohaku_options:options},
                     'config.process[0]');
@@ -452,10 +477,36 @@ export default function SimpleJob({
                 { value: 'lora', label: 'LoRA' },
                     { value: 'loha', label: 'LoHa' },
                 { value: 'lokr', label: 'LoKr' },
-                ...(isMoss && mossProcess.model.arch !== 'moss_image:edit' ? [{ value: 'full', label: 'Full Model (BF16 Adafactor)' }] : []),
+                ...(intelProfile
+                  ? (isMoss && !officialMossEdit && (!runId || arcFullExperimental || arcFullProbe)
+                    ? [{ value: 'full', label: 'Full Model (Intel XPU, experimental)' }] : [])
+                  : (isMoss && mossProcess.model.arch !== 'moss_image:edit'
+                    ? [{ value: 'full', label: 'Full Model (BF16 Adafactor)' }] : [])),
               ]}
             />
-            {mossProcess.network?.type === 'full' && (
+            {(arcFullExperimental || arcFullProbe) && (
+              <div className="space-y-2 text-xs text-gray-400">
+                <p>Experimental Intel XPU Full Model: plain PyTorch with system-memory offloading.
+                  MOSS Base, local BF16 weights, and a local text encoder and VAE. The A380 was the test
+                  hardware, not a requirement. Resolutions, previews, saving and resume outside
+                  the smoke test are unverified on Intel.</p>
+                {!runId && <Checkbox label="Use the verified 128px six-step smoke test (no previews, weights, or checkpoints)"
+                  checked={arcFullProbe} onChange={enabled => setJobConfig({
+                    ...mossProcess,
+                    datasets: enabled ? mossProcess.datasets.map(d => ({...d, resolution:[128]})) : mossProcess.datasets,
+                    kohaku_options: {...mossProcess.kohaku_options, ARC_XPU_FULL:true,
+                      ARC_XPU_FULL_PROBE:enabled, TRAIN_ATTENTION_BACKEND:'math'},
+                    train: enabled ? {...mossProcess.train, steps:6, disable_sampling:true} : mossProcess.train,
+                  }, 'config.process[0]')} />}
+                {!arcFullProbe && <SelectInput label="Intel training attention"
+                  value={String(mossProcess.kohaku_options?.TRAIN_ATTENTION_BACKEND ?? 'math')}
+                  options={[{value:'math',label:'PyTorch Math'},{value:'auto',label:'PyTorch Auto (experimental)'}]}
+                  onChange={value => setJobConfig(value, 'config.process[0].kohaku_options.TRAIN_ATTENTION_BACKEND')} />}
+                <a className="underline" href="https://github.com/TripleHeadedMonkey/THM-Kohaku-Toolkit/issues"
+                  target="_blank" rel="noreferrer">Report Intel Arc feedback on GitHub</a>
+              </div>
+            )}
+            {mossProcess.network?.type === 'full' && !arcFullExperimental && !arcFullProbe && (
               <div className="space-y-2 text-xs text-gray-400">
                 <p>Choose a local unquantized BF16 MOSS file. This trains and exports the backbone, not an adapter.
                   Budget about 23 GiB of free output space. This profile keeps one checkpoint and uses no gradient clipping.</p>

@@ -16,7 +16,12 @@ def inspect_input(payload,gpu=None,engine_factory=None,device_count=None):
         return result
     try:
         from engines.accelerator_location import visible_worker_device, require_supported_xpu
-        kind, _ = visible_worker_device([gpu], device_count)
+        kind, index = visible_worker_device([gpu], device_count)
+        if result['compat'].get('arc_xpu_full'):
+            if kind != 'xpu':
+                raise ValueError('Intel Full Model smoke test requires the Intel XPU runtime')
+            from engines.arc_full_probe import require_arc_device
+            require_arc_device(index)
         if kind == 'xpu':
             require_supported_xpu(result['draft'], result['compat'])
         if engine_factory is None:

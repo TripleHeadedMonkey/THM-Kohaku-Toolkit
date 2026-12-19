@@ -1,5 +1,5 @@
 """Kohaku MOSS adapter: native capability discovery, validation and execution."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import runpy
 from pathlib import Path
 
@@ -110,7 +110,7 @@ class KohakuMossEngine:
             self.check_prepared_quantized_assets(settings, compat)
             if compat.get('full_base_adafactor'):
                 from skins.full_base_adafactor import file_budget
-                file_budget(settings)
+                file_budget(settings, save=not compat.get('arc_xpu_full_probe'))
         except (ValueError,OSError) as exc:
             return {'ok':False,'errors':[str(exc)]}
         with self.validation_scope(compat):
@@ -129,6 +129,13 @@ class KohakuMossEngine:
         require_native(raw_settings)
         from engines.accelerator_location import visible_worker_device, require_supported_xpu
         kind, selected_gpu = visible_worker_device(raw_settings.get('DEVICES', [0]))
+        arc_full = request.get('compat', {}).get('arc_xpu_full', False)
+        arc_smoke = request.get('compat', {}).get('arc_xpu_full_probe', False)
+        if arc_full:
+            if kind != 'xpu':
+                raise ValueError('Intel Full Model smoke test requires the Intel XPU runtime')
+            from engines.arc_full_probe import arc_full_runtime, prepare_caption_cache, require_arc_device
+            require_arc_device(selected_gpu)
         if kind == 'xpu':
             require_supported_xpu(raw_settings, request.get('compat', {}))
         from kohakumoss.training import entry
@@ -151,14 +158,14 @@ class KohakuMossEngine:
         settings = resolve_assets(raw_settings, compat)
         if compat.get('full_base_adafactor'):
             from skins.full_base_adafactor import file_budget
-            file_budget(settings)
+            file_budget(settings, save=not arc_smoke)
         if compat.get('resume_lr_override') is not None and not settings.get('RESUME'):
             raise ValueError('Resume learning rate override is only available for a job with a resume checkpoint')
         checked = self.validate(settings)
         if not checked['ok']:
             raise ValueError('; '.join(checked['errors']))
         self.check_prepared_quantized_assets(settings, compat)
-        if compat.get('full_base_adafactor'):
+        if compat.get('full_base_adafactor') and not arc_full:
             from skins.full_base_adafactor import resident_device_budget
             if settings.get('STREAM') != 'swap':
                 resident_device_budget(selected_gpu)
@@ -180,8 +187,19 @@ class KohakuMossEngine:
         g.update(settings)
         if g.get('PARALLEL') != 'none' or g.get('ENCODE_DEVICES') or len(g.get('DEVICES', ())) != 1:
             raise ValueError('Execution currently requires one GPU and no separate encoder device')
+        if arc_full:
+            prepare_caption_cache(g, self.progress_store)
+            stop, requeue = self.progress_store.flags()
+            if stop or requeue:
+                if arc_smoke or not settings.get('RESUME'):
+                    raise RequestedStop(None)
+        if arc_smoke:
+            from engines.progress_hook import progress_hook
+            hooks = progress_hook(entry, self.progress_store, resumable=False)
+        else:
+            hooks = runtime_compatibility(entry, self.progress_store, settings, compat)
         try:
-            with runtime_compatibility(entry, self.progress_store, settings, compat):
+            with (arc_full_runtime(settings, audit_smoke=arc_smoke) if arc_full else nullcontext()), hooks:
                 entry.run(g)
         except JobStopped as exc:
             raise RequestedStop(exc.checkpoint) from exc

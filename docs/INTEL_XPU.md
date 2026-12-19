@@ -31,7 +31,7 @@ Both runs completed nine optimizer steps without skips on the same Windows PC, r
 | Intel Arc A380 (6 GB), XPU | 2.14.1+xpu | 183.95 s | 32.29 s | 8.24 s |
 | NVIDIA GeForce RTX 3090 (24 GB), CUDA | 2.14.1+cu130 | 57.03 s | 15.82 s | 1.57 s |
 
-The 3090 delivered about 5.26 times the warm step throughput in this test. The first two updates include cold costs such as caption encoding and compilation; they are not included in the warm median. Validation on physical Arc A380 hardware covers clean installation, GPU selection, Base LoRA training, checkpoint resume, and ComfyUI adapter export. It does not establish performance at other resolutions or on other Intel cards. The released Toolkit job queue remains LoRA-only on XPU.
+The 3090 delivered about 5.26 times the warm step throughput in this test. The first two updates include cold costs such as caption encoding and compilation; they are not included in the warm median. Validation on physical Arc A380 hardware covers clean installation, GPU selection, Base LoRA training, checkpoint resume, and ComfyUI adapter export. It does not establish performance at other resolutions or on other Intel cards. Intel XPU also offers a separate experimental MOSS Base Full Model mode.
 
 ## Experimental full fine-tuning on Arc A380
 
@@ -39,7 +39,15 @@ A standalone trainer smoke test completed six full-weight optimizer updates at 1
 
 All six losses and gradient norms were finite with no skipped updates. The optimizer audit verified that all 252 streamed tensor step counters advanced on every update. The first update took **83.90 seconds**; the median for steps 3–6 was **68.97 seconds per update**. One Windows process-memory sample during training showed **4.81 GiB dedicated** and **16.01 GiB shared GPU memory**. Those are a snapshot, not peaks. This required system-memory offloading and is not a claim that the full model fits entirely in 6 GB of VRAM.
 
-The same recipe with the default optimized kernel selection reported non-finite values on this driver. That does not identify the failing operation or invalidate the previously verified LoRA path. This result is an experimental smoke test, not a claim of convergence, practical throughput, high-resolution support, checkpoint/resume support, or availability in the Toolkit UI.
+The same recipe with the default optimized kernel selection reported non-finite values on this driver. That does not identify the failing operation or invalidate the previously verified LoRA path. This result is an experimental smoke test, not a claim of convergence, practical throughput, high-resolution support, or checkpoint/resume support.
+
+### Use the experimental Full Model option
+
+Launch the Intel XPU Toolkit profile. For a new MOSS Base job, select **Full Model (Intel XPU, experimental)** under **Target Type**. Select a visible Intel XPU device and local MOSS Base BF16 transformer, text encoder and VAE files. The worker prepares caption embeddings on the CPU before loading the transformer, uses plain PyTorch kernels and streams weights through system RAM. CUDA-only attention modes are unavailable.
+
+The Toolkit worker also completed all six updates on the same A380 using the same native smoke recipe, with an optimizer audit of 252 streamed tensors and no weight files or previews. Warm median for Toolkit steps 3–6 was **93.97 seconds per update** in that run; the standalone benchmark above is a separate measurement. An earlier Toolkit test with different job defaults failed in a native GPU operation, so treat settings outside the smoke preset as experimental.
+
+Select **Use the verified 128px six-step smoke test** for the bounded reference check. Use one small dataset; the run does not write model weights, previews or checkpoints, and cannot be resumed. With the checkbox off, the experimental Full Model mode keeps compatible job controls editable, including resolution, steps, learning rate, PyTorch Math or Auto, previews, and saving. The default full-model disk check applies when saving weights. These broader options, other Intel devices, and MOSS Edit are not qualified by the A380 smoke test; they may fail or need more system RAM and disk space. Intel LoRA remains the default.
 
 ### Report Intel Arc results
 

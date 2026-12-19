@@ -1079,7 +1079,7 @@ def inspect_job(job):
         if 'kohaku_options' in process:
             from skins.kohaku_features import merge
             try:
-                draft = merge(draft, {k:v for k,v in process['kohaku_options'].items() if k not in {'ELEMENT_BOOST_MODEL_ROOT','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE'}})
+                draft = merge(draft, {k:v for k,v in process['kohaku_options'].items() if k not in {'ELEMENT_BOOST_MODEL_ROOT','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE','ARC_XPU_FULL_PROBE','ARC_XPU_FULL'}})
             except UnsupportedSettings as exc:
                 errors.append(str(exc))
         if official_edit is not None:
@@ -1752,7 +1752,7 @@ def inspect_job(job):
                             'KANDINSKY_UPSCALE', 'KANDINSKY_MODEL', 'KANDINSKY_REVISION',
                             'KANDINSKY_CREATIVITY', 'KANDINSKY_PYTHON', 'KANDINSKY_WEIGHTS',
                             'ELEMENT_BOOST', 'ELEMENT_BOOST_AREA', 'ELEMENT_BOOST_WEIGHT', 'ELEMENT_BOOST_MODEL_ROOT',
-                            'ELEMENT_BOOST_STEPS_PER_EPOCH', 'ELEMENT_BOOST_DETECTOR_PYTHON','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE'}
+                            'ELEMENT_BOOST_STEPS_PER_EPOCH', 'ELEMENT_BOOST_DETECTOR_PYTHON','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE','ARC_XPU_FULL_PROBE','ARC_XPU_FULL'}
         additional_options = set(process.get('kohaku_options', {})) - verified_options
         if additional_options:
             errors.append('Kohaku features not yet validated through the queue: ' + ', '.join(sorted(additional_options)))
@@ -1856,6 +1856,12 @@ def inspect_job(job):
                 exact_resume=True
         full_profile=algo=='full'
         full_base_lr_resume=False
+        arc_probe=process.get('kohaku_options', {}).get('ARC_XPU_FULL_PROBE', False)
+        arc_feature=process.get('kohaku_options', {}).get('ARC_XPU_FULL', False)
+        arc_full=(arc_probe is True or arc_feature is True)
+        if (type(arc_probe) is not bool or type(arc_feature) is not bool
+                or (arc_full and not full_profile)):
+            errors.append('Intel XPU Full Model flags require boolean opt-in and Full Model training')
         low_vram_full=process.get('kohaku_options', {}).get('LOW_VRAM_FULL', False)
         if type(low_vram_full) is not bool or (low_vram_full and not full_profile):
             errors.append('LOW_VRAM_FULL is a boolean and only applies to Full Model training')
@@ -1872,11 +1878,21 @@ def inspect_job(job):
                            'TUNE','METRICS_LEVEL','STRICT_RESUME_RECIPE','BASE_PRECISION','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE'}
             opts=process.get('kohaku_options',{})
             source_resolutions=[d.get('resolution',[]) for d in process['datasets']]
+            if arc_full:
+                ordinary_keys.update(('ARC_XPU_FULL_PROBE','ARC_XPU_FULL'))
+                if (model.get('arch') not in ('moss_image','moss_image:base') or edit_mode
+                        or low_vram_full or attention_backend not in ('auto','math','preset')):
+                    errors.append('Intel experimental Full Model requires MOSS Base and a compatible PyTorch attention choice')
+                if arc_probe and (len(translated)!=1 or allow_attention_change or draft.get('RESUME')
+                                  or draft.get('STEPS')!=6 or not raw_train.get('disable_sampling')):
+                    errors.append('Intel six-step smoke test requires one dataset, no previews and no resume')
             if low_vram_full:
                 ordinary_keys.add('LOW_VRAM_FULL')
                 if any(x not in ([512],512) for x in source_resolutions) or not raw_train.get('disable_sampling'):
                     errors.append('Low-VRAM Full Model requires uniform 512px and no training previews')
-            base_resolutions=([512],512) if low_vram_full else ([256],256,[768],768,[1024],1024)
+            base_resolutions=(([128],128) if arc_probe else
+                              ([128],128,[256],256,[512],512,[768],768,[1024],1024) if arc_full else
+                              ([512],512) if low_vram_full else ([256],256,[768],768,[1024],1024))
             edit_resolutions=([512],512) if low_vram_full else ([256],256,[768],768)
             full_base = model.get('arch') in ('moss_image','moss_image:base') and not edit_mode
             full_edit = (model.get('arch')=='moss_image:base_edit' and official_edit is not None and
@@ -1905,7 +1921,7 @@ def inspect_job(job):
                     draft.get('PRECISION')!='bf16' or draft.get('BATCH_SIZE')!=1 or draft.get('GRAD_ACC')!=1 or
                     draft.get('LOSS')!='mse' or raw_train.get('loss_type','mse')!='mse' or
                     draft.get('WEIGHTING','none')!='none' or draft.get('TRAIN_QWEN_TEXT') or
-                    (not raw_train.get('disable_sampling') and not full_preview) or (not low_vram_full and not raw_train.get('cache_text_embeddings')) or
+                    (not raw_train.get('disable_sampling') and not (full_preview or (arc_feature and not arc_probe))) or (not (low_vram_full or arc_full) and not raw_train.get('cache_text_embeddings')) or
                     raw_train.get('timestep_type')!='linear' or raw_train.get('do_cfg') or
                     any(regularization_rows) or any(dataset_dropout_rates) or live_tag_ops or network_scales_active or
                     any(draft.get(k) for k in ('BLANK_PRESERVE_WEIGHT','DOP_ENABLED','MASKED_TRAINING','EMA',
@@ -1928,6 +1944,9 @@ def inspect_job(job):
                     draft.update(STREAM='swap',STREAM_RESIDENT=2,OPTIM_STATE='stream',
                                  GRAD_OFFLOAD=True,ACT_OFFLOAD=True,STEP_RELEASE='empty_cache',
                                  LATENT_CACHE='off',TEXT_CACHE='off')
+                if arc_full:
+                    from engines.arc_full_probe import apply_profile
+                    apply_profile(draft, smoke=arc_probe)
         from skins.contrast_schedule import prepare_bridge
         try:
             if prepare_bridge(draft, arch, compile_model=compile_model, edit_mode=edit_mode):
@@ -1942,6 +1961,8 @@ def inspect_job(job):
                                             **({'adapter_export_style':save_style} if save_style else {}),
                                             'per_example_loss':sample_loss,
                                             **({'full_base_adafactor':True} if full_profile else {}),
+                                            **({'arc_xpu_full': True} if arc_full else {}),
+                                            **({'arc_xpu_full_probe': True} if arc_probe is True else {}),
                                             **({'spatial_loss':spatial} if spatial else {}),
                                             **({'stepped_grid':stepped_grid} if stepped_grid else {}),
                                             **({'dynamic_recovery':True} if dynamic_recovery else {}),

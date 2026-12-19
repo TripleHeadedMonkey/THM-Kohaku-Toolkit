@@ -13,7 +13,7 @@ NAME='adafactor_bf16_full'
 FLOAT_STATE=frozenset(('exp_avg_sq_row','exp_avg_sq_col','exp_avg_sq','RMS'))
 
 
-def file_budget(settings):
+def file_budget(settings, save=True):
     """A 16-bit Base checkpoint plus headroom; final export and atomic rotation fit."""
     weights=Path(settings['WEIGHTS'])
     if not weights.is_file() or weights.suffix.casefold()!='.safetensors':
@@ -29,6 +29,8 @@ def file_budget(settings):
     dtypes={row['dtype'] for k,row in header.items() if k!='__metadata__'}
     if 'BF16' not in dtypes or not dtypes <= {'BF16','F32'} or weights.stat().st_size < (8<<30):
         raise ValueError('Full training needs the unquantized BF16 MOSS Base transformer')
+    if not save:
+        return
     target=Path(settings['OUTPUT_DIR']).resolve()
     parent=next((x for x in (target,*target.parents) if x.is_dir()),None)
     if parent is None:

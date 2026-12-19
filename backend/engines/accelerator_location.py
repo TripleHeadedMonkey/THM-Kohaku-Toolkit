@@ -26,7 +26,10 @@ def visible_worker_device(indices, device_count=None):
 
 
 def require_supported_xpu(settings, compat):
-    if compat.get('full_base_adafactor') or settings.get('ALGO') == 'full':
+    if compat.get('arc_xpu_full'):
+        from engines.arc_full_probe import validate_profile
+        validate_profile(settings, smoke=bool(compat.get('arc_xpu_full_probe')))
+    elif compat.get('full_base_adafactor') or settings.get('ALGO') == 'full':
         raise ValueError('The initial XPU path does not support Full Model training')
     if compat.get('convrot_transformer'):
         raise ValueError('CUDA transformer conversion is unavailable in the XPU worker')

@@ -55,10 +55,10 @@ def runtime_hooks(entry, progress_store, settings, compat):
 
     from skins.aitk_moss_multimodal import official_edit_runtime
 
-    if compat.get('full_base_adafactor'):
+    if compat.get('full_base_adafactor') and not compat.get('arc_xpu_full'):
         from skins.full_base_adafactor import resident_bf16_adafactor
         yield resident_bf16_adafactor(True)
-    yield progress_hook(entry, progress_store)
+    yield progress_hook(entry, progress_store, resumable=not compat.get('arc_xpu_full_probe'))
     yield official_edit_runtime(entry, compat.get('official_moss_edit'),compat.get('official_moss_edit_preview'),
                                 compat.get('official_moss_edit_vision_preview'),compat.get('preview_options'),compat.get('first_preview'))
     yield isolated_validation_data(entry, compat.get('validation_items_active',False))

@@ -78,7 +78,8 @@ class CheckpointingProgress:
     """
     every = 1
 
-    def __init__(self, store, checkpoints, parts):
+    def __init__(self, store, checkpoints, parts, resumable=True):
+        self.resumable = resumable
         self.store, self.checkpoints, self.parts = store, checkpoints, parts
         self.last_time, self.last_step = time.monotonic(), None
 
@@ -90,6 +91,8 @@ class CheckpointingProgress:
         self.last_time, self.last_step = now, state.step
         stop, requeue = self.store.flags()
         if stop or requeue:
+            if not self.resumable:
+                raise JobStopped()
             try:
                 path = self.checkpoints.save(state.step, self.parts(state))
             except (OSError, RuntimeError) as error:
