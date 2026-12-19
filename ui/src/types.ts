@@ -261,6 +261,7 @@ export interface QuantizeKwargsConfig {
 }
 
 export interface ModelConfig {
+  compile?: boolean;
   name_or_path: string;
   quantize: boolean;
   quantize_te: boolean;

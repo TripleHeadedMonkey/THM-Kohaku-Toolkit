@@ -1,4 +1,4 @@
-# Intel XPU on Windows (limited MOSS Base profile)
+# Intel XPU on Windows: MOSS Base and experimental Base Edit
 
 Use a **separate PyTorch XPU environment** on mixed NVIDIA/Intel systems. The Toolkit must not replace CUDA PyTorch or treat an NVIDIA device index as an Intel device index.
 
@@ -6,7 +6,7 @@ Use a **separate PyTorch XPU environment** on mixed NVIDIA/Intel systems. The To
 
 Intel Arc A380 (6 GB), Windows, Intel driver 32.0.101.8626, Python 3.12.9, PyTorch 2.14.1+xpu. The selected device was xpu:0. A BF16 matrix forward/backward test passed. The isolated Toolkit worker trained a 128 px MOSS Base rank-4 LoRA with a two-block resident ring, CPU-prepared offline captions and AdamW. It saved at step 1, restarted in a fresh worker, ran step 2, and exported a finite ComfyUI adapter. Both exports contained 756 compatible tensors, with 504 changed after resume. This was not a warmed throughput benchmark or a bitwise resume test.
 
-This scope does **not** qualify full fine-tuning, MOSS Edit, CUDA-only attention policies, additional Intel GPUs, or the NVIDIA telemetry panel. The browser creation, start, training and export path was also verified in the isolated copy: the GPU picker identified the Arc A380, the queue ran a synthetic 128 px Base rank-4 LoRA on xpu:0 with kernel tuning off, and the final ComfyUI adapter matched the checkpoint export at the tensor level. The same browser-created job was then resumed through the Toolkit queue from step 1 to step 2 on XPU. The final adapter matched the step-two checkpoint export at the tensor level, and 504 tensors changed from step 1. This is functional resume, not a determinism claim.
+These initial Base LoRA tests do not qualify other training modes, CUDA-only attention policies, additional Intel GPUs, or the NVIDIA telemetry panel. Separate Base Full Model and Base Edit evidence follows. The browser creation, start, training and export path was also verified in the isolated copy: the GPU picker identified the Arc A380, the queue ran a synthetic 128 px Base rank-4 LoRA on xpu:0 with kernel tuning off, and the final ComfyUI adapter matched the checkpoint export at the tensor level. The same browser-created job was then resumed through the Toolkit queue from step 1 to step 2 on XPU. The final adapter matched the step-two checkpoint export at the tensor level, and 504 tensors changed from step 1. This is functional resume, not a determinism claim.
 
 ## Select an existing XPU interpreter
 
@@ -47,8 +47,27 @@ Launch the Intel XPU Toolkit profile. For a new MOSS Base job, select **Full Mod
 
 The Toolkit worker also completed all six updates on the same A380 using the same native smoke recipe, with an optimizer audit of 252 streamed tensors and no weight files or previews. Warm median for Toolkit steps 3–6 was **93.97 seconds per update** in that run; the standalone benchmark above is a separate measurement. An earlier Toolkit test with different job defaults failed in a native GPU operation, so treat settings outside the smoke preset as experimental.
 
-Select **Use the verified 128px six-step smoke test** for the bounded reference check. Use one small dataset; the run does not write model weights, previews or checkpoints, and cannot be resumed. With the checkbox off, the experimental Full Model mode keeps compatible job controls editable, including resolution, steps, learning rate, PyTorch Math or Auto, previews, and saving. The default full-model disk check applies when saving weights. These broader options, other Intel devices, and MOSS Edit are not qualified by the A380 smoke test; they may fail or need more system RAM and disk space. Intel LoRA remains the default.
+Select **Use the verified 128px six-step smoke test** for the bounded reference check. Use one small dataset; the run does not write model weights, previews or checkpoints, and cannot be resumed. With the checkbox off, the experimental Full Model mode keeps compatible job controls editable, including resolution, steps, learning rate, PyTorch Math or Auto, previews, and saving. The default full-model disk check applies when saving weights. These broader options, other Intel devices, and Edit full fine-tuning are not qualified by the A380 smoke test; they may fail or need more system RAM and disk space. Intel LoRA remains the default.
 
-### Report Intel Arc results
+## Experimental reference-conditioned MOSS Base Edit LoRA
+
+On an Intel XPU launch profile, select **MOSS Image Base Edit**, then **Intel XPU Edit LoRA (experimental)**. Select the local BF16 Base transformer, the 9B INT8 ConvRot Qwen text encoder and the Flux.2 VAE. Set one target directory and two ordered control directories, with a matching reference in both directories for every target. This opt-in profile caches image-conditioned text on the CPU, frees the frozen encoders before training, and uses eager PyTorch kernels and a two-block resident ring with system-memory offloading. The standard CUDA and Intel profiles do not change.
+
+The tested recipe is BF16 rank-4 LoRA (alpha 4), one target per batch, one gradient accumulation, and unfused AdamW at 0.0001. Training previews are disabled in this profile. Higher resolutions, additional Intel GPUs, SFT Edit weights, Edit full fine-tuning, and reference-conditioned previews are not qualified by this check. Runtime and driver compatibility may differ across Intel GPUs.
+
+A separate Toolkit queue test on the same A380 completed step 1 and exported a ComfyUI adapter. A fresh queue worker resumed from that checkpoint, reused both references, completed step 2 and exported again. All 504 AdamW parameter step counters advanced from 1 to 2. The final ComfyUI-format adapter matched the step-two checkpoint export, and 504 tensors changed from step one. This verifies functional resume and export, not bitwise determinism or a ComfyUI inference session.
+
+### Matched Base vs two-reference Edit timing on Intel
+
+Both seven-update trainer runs used the same synthetic target and caption, the same local BF16 MOSS Base weights, rank, optimizer, 128 px target area, seed, eager kernels, batch size and offload profile. Edit additionally conditioned on two reference images. The physical device was an **Intel Arc A380 (6 GB)** on Windows build 19045, driver **32.0.101.9261**, PyTorch **2.14.1+xpu**. No previews or exports were timed. Both runs had seven finite updates and no skips. These figures are wall-clock optimizer-step timings, not isolated kernels or a claim about larger workloads.
+
+| Single A380, one target at 128 px | First update | Warm median, steps 3-7 | Highest post-step device memory sample |
+| --- | ---: | ---: | ---: |
+| Base LoRA, no references | 17.51 s | 9.03 s | 4.84 GiB |
+| Base Edit LoRA, two references | 20.56 s | 12.59 s | 4.88 GiB |
+
+The two-reference run took **39% longer per warm update** in this recipe. The trainer encoded three images per Edit update versus one for Base. Cold caption preparation was outside the measured steps: about 47 seconds for the Base caption and about 31 seconds in the Edit prefill window for one image-conditioned caption. Those startup figures were not a controlled comparison. The memory figures are post-step samples, not peaks; both runs also use host RAM. This matched eager run is separate from the earlier A380-versus-3090 Base benchmark.
+
+## Report Intel Arc results
 
 Open a [GitHub issue](https://github.com/TripleHeadedMonkey/THM-Kohaku-Toolkit/issues/new) for a compatibility report or feature request. Include the exact GPU, driver version, Windows version, PyTorch XPU version, Toolkit revision, training mode and resolution, and a short log excerpt. Say whether the job started, completed an optimizer update, or failed during resume or export. Remove private paths, dataset names, and credentials from excerpts; do not attach weights or training images.

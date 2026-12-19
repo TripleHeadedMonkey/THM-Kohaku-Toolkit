@@ -99,6 +99,8 @@ class MultimodalBatcher:
             root=self.dataset.sources[source].path
             _, original = split_variant(row.locator)
             paths=self.reference_pool.paths(Path(root)/original,count,*coordinates)
+        if self.config.get('require_two_references') and len(paths) != 2:
+            raise ValueError('Each Intel XPU Edit target needs a matching image in both control folders')
         if not paths:
             raise ValueError('Official MOSS edit needs reference images for every training row')
         settings=self.config.get('source_reference_preprocessing') or {}

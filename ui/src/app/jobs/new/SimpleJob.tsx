@@ -27,6 +27,7 @@ import HeldOutValidationForm from './HeldOutValidationForm';
 import FirstSampleForm from './FirstSampleForm';
 import SampleSigmaField from './SampleSigmaField';
 import DatasetGridOptions from './DatasetGridOptions';
+import { enableArcEditProfile } from './arcEditProfile';
 
 type Props = {
   jobConfig: JobConfig;
@@ -82,6 +83,7 @@ export default function SimpleJob({
   const mossProcess = jobConfig.config.process[0];
   const isMoss = officialMossEdit || ['moss_image', 'moss_image:base'].includes(mossProcess.model.arch);
   const intelProfile = gpuList.some((gpu: { memoryMiB?: number }) => typeof gpu.memoryMiB === 'number');
+  const arcEdit = mossProcess.kohaku_options?.ARC_XPU_EDIT === true;
   const arcFullExperimental = mossProcess.network?.type === 'full' &&
     mossProcess.kohaku_options?.ARC_XPU_FULL === true;
   const arcFullProbe = mossProcess.network?.type === 'full' &&
@@ -250,7 +252,23 @@ export default function SimpleJob({
           <Card title="Model">
             <KohakuOptions group="model" jobConfig={jobConfig} setJobConfig={setJobConfig} />
             {officialMossEdit && <div className="mt-2 rounded bg-gray-900 p-3">
-              <p className="text-sm text-gray-400">Control folders match the target filename without its extension. Start with batch one, frozen 9B and both caches off.</p>
+              <p className="text-sm text-gray-400">Control folders match the target filename without its extension.
+                {arcEdit ? ' Intel XPU Edit uses cached conditioning and requires both fixed control images for every target.' : ' Start with batch one, frozen 9B and both caches off.'}</p>
+              {(intelProfile || arcEdit) && <div className="mt-2 space-y-1">
+                <Checkbox label="Intel XPU Edit LoRA (experimental)" checked={arcEdit}
+                  disabled={Boolean(runId) || !intelProfile} onChange={enabled => {
+                    if (enabled) {
+                      setJobConfig(enableArcEditProfile(mossProcess), 'config.process[0]');
+                    } else {
+                      const options = {...mossProcess.kohaku_options};
+                      delete options.ARC_XPU_EDIT;
+                      setJobConfig(options, 'config.process[0].kohaku_options');
+                    }
+                  }} />
+                <p className="text-xs text-gray-400">Applies a 128px LoRA starter recipe, with two fixed control folders,
+                  plain PyTorch, CPU conditioning and system-memory offloading. Choose BF16 model weights
+                  and a local frozen 9B text encoder. In-training previews are disabled for this profile.</p>
+              </div>}
               <Checkbox label="AI Toolkit text-only cached dropout"
                 checked={jobConfig.config.process[0].model.model_kwargs?.dropout_text_only === true}
                 onChange={value => setJobConfig(value,'config.process[0].model.model_kwargs.dropout_text_only')} />

@@ -1079,7 +1079,7 @@ def inspect_job(job):
         if 'kohaku_options' in process:
             from skins.kohaku_features import merge
             try:
-                draft = merge(draft, {k:v for k,v in process['kohaku_options'].items() if k not in {'ELEMENT_BOOST_MODEL_ROOT','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE','ARC_XPU_FULL_PROBE','ARC_XPU_FULL'}})
+                draft = merge(draft, {k:v for k,v in process['kohaku_options'].items() if k not in {'ELEMENT_BOOST_MODEL_ROOT','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE','ARC_XPU_FULL_PROBE','ARC_XPU_FULL','ARC_XPU_EDIT'}})
             except UnsupportedSettings as exc:
                 errors.append(str(exc))
         if official_edit is not None:
@@ -1752,7 +1752,7 @@ def inspect_job(job):
                             'KANDINSKY_UPSCALE', 'KANDINSKY_MODEL', 'KANDINSKY_REVISION',
                             'KANDINSKY_CREATIVITY', 'KANDINSKY_PYTHON', 'KANDINSKY_WEIGHTS',
                             'ELEMENT_BOOST', 'ELEMENT_BOOST_AREA', 'ELEMENT_BOOST_WEIGHT', 'ELEMENT_BOOST_MODEL_ROOT',
-                            'ELEMENT_BOOST_STEPS_PER_EPOCH', 'ELEMENT_BOOST_DETECTOR_PYTHON','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE','ARC_XPU_FULL_PROBE','ARC_XPU_FULL'}
+                            'ELEMENT_BOOST_STEPS_PER_EPOCH', 'ELEMENT_BOOST_DETECTOR_PYTHON','STRICT_RESUME_RECIPE','RESUME_LR_OVERRIDE','RESUME_CONTROL_CHANGES','LOW_VRAM_FULL','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE','ARC_XPU_FULL_PROBE','ARC_XPU_FULL','ARC_XPU_EDIT'}
         additional_options = set(process.get('kohaku_options', {})) - verified_options
         if additional_options:
             errors.append('Kohaku features not yet validated through the queue: ' + ', '.join(sorted(additional_options)))
@@ -1947,6 +1947,19 @@ def inspect_job(job):
                 if arc_full:
                     from engines.arc_full_probe import apply_profile
                     apply_profile(draft, smoke=arc_probe)
+        arc_edit=process.get('kohaku_options', {}).get('ARC_XPU_EDIT', False)
+        if type(arc_edit) is not bool:
+            errors.append('ARC_XPU_EDIT must be a boolean opt-in')
+        elif arc_edit:
+            from engines.arc_edit import apply_profile
+            if (arch not in ('moss_image:base_edit', 'moss_image:edit')
+                    or model.get('quantize') or transformer_fp8 or text_w4 or text_fp8):
+                errors.append('Intel XPU Edit requires an official Edit architecture and BF16 transformer weights')
+            try:
+                apply_profile(draft, official_edit)
+                exact_resume=True
+            except ValueError as exc:
+                errors.append(str(exc))
         from skins.contrast_schedule import prepare_bridge
         try:
             if prepare_bridge(draft, arch, compile_model=compile_model, edit_mode=edit_mode):
@@ -1963,6 +1976,7 @@ def inspect_job(job):
                                             **({'full_base_adafactor':True} if full_profile else {}),
                                             **({'arc_xpu_full': True} if arc_full else {}),
                                             **({'arc_xpu_full_probe': True} if arc_probe is True else {}),
+                                            **({'arc_xpu_edit': True} if arc_edit is True else {}),
                                             **({'spatial_loss':spatial} if spatial else {}),
                                             **({'stepped_grid':stepped_grid} if stepped_grid else {}),
                                             **({'dynamic_recovery':True} if dynamic_recovery else {}),

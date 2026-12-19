@@ -129,6 +129,8 @@ class KohakuMossEngine:
         require_native(raw_settings)
         from engines.accelerator_location import visible_worker_device, require_supported_xpu
         kind, selected_gpu = visible_worker_device(raw_settings.get('DEVICES', [0]))
+        if request.get('compat', {}).get('arc_xpu_edit') and kind != 'xpu':
+            raise ValueError('Intel Edit LoRA requires the Intel XPU runtime')
         arc_full = request.get('compat', {}).get('arc_xpu_full', False)
         arc_smoke = request.get('compat', {}).get('arc_xpu_full_probe', False)
         if arc_full:

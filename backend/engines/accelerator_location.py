@@ -26,6 +26,9 @@ def visible_worker_device(indices, device_count=None):
 
 
 def require_supported_xpu(settings, compat):
+    if compat.get('arc_xpu_edit'):
+        from engines.arc_edit import validate_profile
+        validate_profile(settings, compat)
     if compat.get('arc_xpu_full'):
         from engines.arc_full_probe import validate_profile
         validate_profile(settings, smoke=bool(compat.get('arc_xpu_full_probe')))

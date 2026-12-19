@@ -35,6 +35,13 @@ export const handleModelArchChange = (
   // update the defaults when a model is selected
   const newArch = modelArchs.find(model => model.name === newArchName);
 
+  if (jobConfig.config.process[0].kohaku_options?.ARC_XPU_EDIT &&
+      !['moss_image:edit', 'moss_image:base_edit'].includes(newArchName)) {
+    const options = { ...jobConfig.config.process[0].kohaku_options };
+    delete options.ARC_XPU_EDIT;
+    setJobConfig(options, 'config.process[0].kohaku_options');
+  }
+
   // update vram setting
   if (!newArch?.additionalSections?.includes('model.low_vram')) {
     setJobConfig(false, 'config.process[0].model.low_vram');
