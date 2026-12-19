@@ -71,6 +71,16 @@ class Fresh(unittest.TestCase):
             self.assertEqual(tuple(self.choose()), ("app", "trainer", "reference"))
             install.assert_called_once_with(self.cache, self.workspace, self.bundle, self.trainer, REC)
 
+    def test_failed_reprovision_does_not_switch_the_persisted_pair_or_write_rows(self):
+        update.commit_selection(self.marker, REC)
+        self.db.write_bytes(b"persistent fixture")
+        with patch.object(update, "cached", return_value=None), \
+                patch.object(update, "install", side_effect=update.InstallError("network unavailable")):
+            with self.assertRaisesRegex(update.InstallError, "network unavailable"):
+                self.choose()
+        self.assertEqual(json.loads(self.marker.read_text()), REC)
+        self.assertEqual(self.db.read_bytes(), b"persistent fixture")
+
     def test_legacy_db_and_output_only_workspace_never_fetch(self):
         self.db.write_bytes(b"older nonempty database")
         with patch.object(update, "install") as install:
