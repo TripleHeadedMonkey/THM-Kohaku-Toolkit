@@ -90,7 +90,7 @@ export default function SimpleJob({
     mossProcess.kohaku_options?.ARC_XPU_FULL_PROBE === true;
   const sameFolderUnload = mossProcess.datasets.some(dataset => dataset.control_from_same_folder);
   const sameFolderMasked = Boolean(mossProcess.kohaku_options?.MASKED_TRAINING)
-    || mossProcess.datasets.some(dataset => dataset.alpha_mask || dataset.mask_path);
+    || mossProcess.datasets.some(dataset => dataset.alpha_mask || dataset.mask_path || dataset.kohaku_qwen_mask_cache);
   const boundedSameFolderUnload = mossProcess.datasets.length === 1 && mossProcess.train.batch_size === 1
     && (mossProcess.train.gradient_accumulation ?? 1) === 1 && mossProcess.train.steps >= 1
     && mossProcess.train.steps <= (sameFolderMasked ? 128 : 1024);
@@ -1445,6 +1445,26 @@ export default function SimpleJob({
                         />
                       </div>}
                     </div>
+                  )}
+                  {isMoss && !officialMossEdit && jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING !== true && (
+                    <fieldset className="mb-4 rounded border border-gray-600 p-3">
+                      <legend className="px-1 text-sm font-medium">AI Element Boost (experimental)</legend>
+                      <p className="text-xs text-gray-400">
+                        <span tabIndex={0}
+                          title="Experimental and subject to improvement. Automatic masks are not perfect: they can miss details or include the wrong area. The full image still trains.">
+                          About experimental masks ⓘ
+                        </span>
+                      </p>
+                      <p className="text-xs text-gray-400">Optional. Use a cache prepared with Qwen before training. The full caption and image are kept even when no mask passes.</p>
+                      <TextInput label="Prepared AI Element Boost Cache Folder"
+                        value={dataset.kohaku_qwen_mask_cache ?? ''}
+                        placeholder="Optional: folder created by prepare_ai_element_boost.py"
+                        onChange={value => setJobConfig(value || undefined, `config.process[0].datasets[${i}].kohaku_qwen_mask_cache`)} />
+                      {dataset.kohaku_qwen_mask_cache && <NumberInput label="Weight Outside the Boosted Area"
+                        value={dataset.kohaku_qwen_mask_floor ?? 0.75}
+                        min={0.01} max={1}
+                        onChange={value => setJobConfig(value ?? 0.75, `config.process[0].datasets[${i}].kohaku_qwen_mask_floor`)} />}
+                    </fieldset>
                   )}
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     <div>

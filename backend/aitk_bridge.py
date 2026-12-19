@@ -6,6 +6,7 @@ are reported explicitly; this is not a general AI Toolkit compatibility layer.
 import re
 import math
 from pathlib import Path
+from ai_element_boost_cache import validate_cache
 
 
 class UnsupportedSettings(ValueError):
@@ -664,7 +665,7 @@ def inspect_job(job):
         flip_options = process.get('kohaku_options', {})
         if official_edit is not None:
             edit_mode=True
-        dataset_mask_requested = any(d.get('mask_path') or d.get('alpha_mask') is True for d in datasets)
+        dataset_mask_requested = any(d.get('mask_path') or d.get('kohaku_qwen_mask_cache') or d.get('alpha_mask') is True for d in datasets)
         native_edit_masks = official_edit is not None and flip_options.get('MASKED_TRAINING') is True and not dataset_mask_requested
         virtual_flips = (not edit_mode and not flip_options.get('ELEMENT_BOOST') and
                          (not flip_options.get('MASKED_TRAINING') or dataset_mask_requested))
@@ -686,7 +687,7 @@ def inspect_job(job):
         for d in datasets:
             for key in sorted(set(d) - {'folder_path', 'dataset_path','caption_type','batch_size','type','cache_text_embeddings',
                                        'resolution', 'caption_ext', 'flip_x', 'flip_y', 'flip_captions', 'caption_upside_down', 'buckets','bucket_tolerance','random_crop','random_scale','scale',
-                                       'is_reg', 'prior_reg', 'mask_path', 'controls', 'default_caption', 'trigger_word',
+                                       'is_reg', 'prior_reg', 'mask_path', 'kohaku_qwen_mask_cache', 'kohaku_qwen_mask_floor', 'controls', 'default_caption', 'trigger_word',
                                        'control_path','control_path_1','control_path_2','control_path_3',
                                        'control_from_same_folder','num_controls_from_same_folder','control_transparent_color',
                                        'full_size_control_images',
@@ -808,6 +809,24 @@ def inspect_job(job):
                         policy['random_blur'] = True
             elif invert_mask is True:
                 errors.append('Invert mask requires image alpha or an external mask directory')
+            ai_cache = d.get('kohaku_qwen_mask_cache')
+            if ai_cache not in (None, ''):
+                boost_floor = d.get('kohaku_qwen_mask_floor', .75)
+                if edit_mode or manifest:
+                    errors.append('AI Element Boost currently requires a regular MOSS Base image folder')
+                elif mask_root or alpha_mask or invert_mask or random_mask_blur or flip_options.get('ELEMENT_BOOST'):
+                    errors.append('AI Element Boost cannot be combined with another mask source or legacy Element Boost')
+                elif type(ai_cache) is not str or not ai_cache.strip():
+                    errors.append('AI Element Boost needs a prepared cache directory')
+                elif type(boost_floor) not in (int, float) or not math.isfinite(boost_floor) or not 0 < boost_floor <= 1:
+                    errors.append('AI Element Boost base weight must be greater than zero and at most one')
+                else:
+                    try:
+                        receipt = validate_cache(ai_cache, path, extension or 'txt')
+                        policy = {'folder':ai_cache, 'floor':float(boost_floor), 'invert':False,
+                                  'alpha':False, 'ai_element_boost_cache_sha256':receipt}
+                    except (ValueError, OSError) as exc:
+                        errors.append(str(exc))
             if native_edit_masks:
                 policy = {'native_sidecar':True, 'floor':float(flip_options.get('MASK_FLOOR',.1))}
             external_mask_policies.append(policy)

@@ -99,6 +99,8 @@ export interface DatasetConfig {
   scale?: number;
   cache_text_embeddings?: boolean;
   mask_path: string | null;
+  kohaku_qwen_mask_cache?: string;
+  kohaku_qwen_mask_floor?: number;
   mask_min_value: number;
   invert_mask?: boolean;
   kohaku_aitk_mask_blur?: boolean;

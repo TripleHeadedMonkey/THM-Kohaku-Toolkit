@@ -15,7 +15,7 @@ BASIC = (
     "test_kohaku_features.py", "test_detector_environment.py", "test_contrast_schedule_bridge.py",
 )
 RUNTIME = (
-    "test_offloading.py", "test_aitk_bridge.py", "test_arc_edit.py", "test_isolated_profile_acceptance.py",
+    "test_offloading.py", "test_aitk_bridge.py", "test_ai_element_boost.py", "test_arc_edit.py", "test_isolated_profile_acceptance.py",
     "test_stock_weight_only_int8.py", "test_resume_recipe.py", "test_validation_items.py",
     "test_caption_source.py", "test_caption_priority_trigger.py", "test_caption_fallback.py",
     "test_dataset_resolutions.py", "test_preview_schedule.py",

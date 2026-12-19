@@ -67,6 +67,7 @@ Use Check job settings before starting. Supported profiles include LoRA and full
 ## Documentation
 
 - [Verified features and limits](docs/CAPABILITIES.md)
+- [Experimental AI Element Boost masks](docs/AI_ELEMENT_BOOST.md)
 - [Architecture and extension guide](docs/EXTENDING.md)
 - [Release checklist](RELEASE_CHECKLIST.md) and [post-release backlog](POST_RELEASE_BACKLOG.md)
 
