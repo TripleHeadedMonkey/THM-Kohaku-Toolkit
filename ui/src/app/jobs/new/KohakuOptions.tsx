@@ -1,6 +1,7 @@
 'use client';
 import { JobConfig } from '@/types';
 import { useEffect, useState } from 'react';
+import ContrastScheduleEditor from './ContrastScheduleEditor';
 import { groupedTarget, makeViews, groupedChoices, groupedLabels, groupedCaptionError, type CaptionView, type CaptionChoice, type GroupedCaptionViews } from './groupedCaptionConfig';
 
 type Option = { key: string; label: string; kind: 'boolean' | 'number' | 'text' | 'choice'; choices?: string[] };
@@ -165,10 +166,10 @@ export default function KohakuOptions({group, jobConfig, setJobConfig}: {
           <input className="rounded bg-gray-800 border border-gray-600 px-2 py-1" value={String(current.CAPTION_PRIORITY_TRIGGER ?? '')}
             onChange={event => change('CAPTION_PRIORITY_TRIGGER', event.target.value)} /></label>
       </>}
-      {group === 'training' && (current.POSITIVE_CONTRAST_ENABLED || current.POSITIVE_CONTRAST_SCHEDULE !== undefined) && (
-        <StructuredOption label="Fixed positive contrast keyframes" value={current.POSITIVE_CONTRAST_SCHEDULE}
-          onChange={value => change('POSITIVE_CONTRAST_SCHEDULE', value)}
-          hint="Example: [[0,1.5],[50,1.0]]. Uses absolute checkpoint steps and requires a trainer with native schedule support. Leave blank for scalar contrast." />
+      {group === 'training' && ((process.model.arch === 'moss_image:base' && current.POSITIVE_CONTRAST_ENABLED) || current.POSITIVE_CONTRAST_SCHEDULE != null) && (
+        <ContrastScheduleEditor value={current.POSITIVE_CONTRAST_SCHEDULE} strength={current.POSITIVE_CONTRAST}
+          enabled={current.POSITIVE_CONTRAST_ENABLED} arch={process.model.arch}
+          onChange={value => change('POSITIVE_CONTRAST_SCHEDULE', value)} />
       )}
       {group === 'training' && <StructuredOption label="Edit preview reference images" value={current.EDIT_SAMPLE_IMAGES} onChange={value => change('EDIT_SAMPLE_IMAGES', value)} />}
       {group === 'model' && <>

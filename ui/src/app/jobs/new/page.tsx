@@ -20,6 +20,7 @@ import AdvancedJob from './AdvancedJob';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { apiClient } from '@/utils/api';
 import { groupedCaptionError } from './groupedCaptionConfig';
+import { contrastScheduleError } from './contrastSchedule';
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -110,7 +111,10 @@ export default function TrainingForm() {
   const saveJob = async () => {
     if (sourceIsLoading || status === 'saving') return;
     const groupedError = groupedCaptionError(jobConfig.config.process[0]);
-    if (groupedError) { alert(groupedError); return; }
+    const process = jobConfig.config.process[0];
+    const options = process.kohaku_options;
+    const scheduleError = contrastScheduleError(options?.POSITIVE_CONTRAST_SCHEDULE, options?.POSITIVE_CONTRAST_ENABLED, process.model.arch);
+    if (groupedError || scheduleError) { alert(groupedError || scheduleError); return; }
     setStatus('saving');
 
     apiClient
