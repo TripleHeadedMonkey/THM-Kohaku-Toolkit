@@ -127,6 +127,10 @@ class KohakuMossEngine:
         from skins.contrast_schedule import require_native
         raw_settings = request.get('settings') or {}
         require_native(raw_settings)
+        from engines.accelerator_location import visible_worker_device, require_supported_xpu
+        kind, selected_gpu = visible_worker_device(raw_settings.get('DEVICES', [0]))
+        if kind == 'xpu':
+            require_supported_xpu(raw_settings, request.get('compat', {}))
         from kohakumoss.training import entry
         from aitk_job_store import JobStopped
         from core.runner import RequestedStop
@@ -154,8 +158,6 @@ class KohakuMossEngine:
         if not checked['ok']:
             raise ValueError('; '.join(checked['errors']))
         self.check_prepared_quantized_assets(settings, compat)
-        from engines.cuda_location import visible_cuda_device
-        selected_gpu=visible_cuda_device(settings.get('DEVICES',[0]))
         if compat.get('full_base_adafactor'):
             from skins.full_base_adafactor import resident_device_budget
             if settings.get('STREAM') != 'swap':

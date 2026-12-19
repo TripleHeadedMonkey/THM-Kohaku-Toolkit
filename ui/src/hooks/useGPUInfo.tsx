@@ -1,11 +1,11 @@
 'use client';
 
-import { GPUApiResponse, GpuInfo } from '@/types';
+import { GPUApiResponse, GpuInfo, XpuDevice } from '@/types';
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/utils/api';
 
 export default function useGPUInfo(gpuIds: null | number[] = null, reloadInterval: null | number = null) {
-  const [gpuList, setGpuList] = useState<GpuInfo[]>([]);
+  const [gpuList, setGpuList] = useState<(GpuInfo | XpuDevice)[]>([]);
   const [isGPUInfoLoaded, setIsLoaded] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
 
@@ -13,7 +13,7 @@ export default function useGPUInfo(gpuIds: null | number[] = null, reloadInterva
     setStatus('loading');
     try {
       const data: GPUApiResponse = await apiClient.get('/api/gpu').then(res => res.data);
-      let gpus = data.gpus.sort((a, b) => a.index - b.index);
+      let gpus = [...(data.accelerator === 'xpu' ? (data.xpuDevices ?? []) : data.gpus)].sort((a, b) => a.index - b.index);
       if (gpuIds) {
         gpus = gpus.filter(gpu => gpuIds.includes(gpu.index));
       }

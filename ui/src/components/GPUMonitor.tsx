@@ -98,6 +98,15 @@ const GpuMonitor: React.FC = () => {
       );
     }
 
+    if (gpuData.accelerator === 'xpu') {
+      return <ul className="space-y-2">
+        {gpuData.xpuDevices?.map(device => <li key={device.index}>
+          XPU #{device.index}: {device.name} ({device.memoryMiB} MiB)
+        </li>)}
+        <li className="text-sm">{gpuData.error ?? 'Intel XPU inventory. Live telemetry is not available here.'}</li>
+      </ul>;
+    }
+
     if (!gpuData.hasNvidiaSmi) {
       return (
         <div className="bg-yellow-900 border border-yellow-700 text-yellow-300 px-4 py-3 rounded relative" role="alert">

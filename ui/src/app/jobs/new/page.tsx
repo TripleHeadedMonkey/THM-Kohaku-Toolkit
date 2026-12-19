@@ -26,8 +26,8 @@ const isDev = process.env.NODE_ENV === 'development';
 export default function TrainingForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const runId = searchParams.get('id');
-  const cloneId = searchParams.get('cloneId');
+  const runId = searchParams?.get('id') ?? null;
+  const cloneId = searchParams?.get('cloneId') ?? null;
   const sourceId = runId ?? cloneId;
   const [loadedSourceId, setLoadedSourceId] = useState<string | null>(null);
   const sourceIsLoading = sourceId !== null && loadedSourceId !== sourceId;
@@ -159,7 +159,7 @@ export default function TrainingForm() {
         ? 'Kohaku validated the translated settings on the selected GPU. No weights were loaded.'
         : res.data.model_assets_pending?.length
           ? 'The config mapped successfully. The model files are missing. Start the job to choose whether to download them or use existing files. Nothing has been downloaded.'
-          : 'The config mapped successfully. Select a CUDA device to also check native settings.';
+          : 'The config mapped successfully. Select a GPU to also check native settings.';
       alert(res.data.note + '\n\n' + (res.data.ready ? verdict : errors.join('\n')));
     } catch {
       alert('Could not run the local settings check.');
@@ -189,7 +189,7 @@ export default function TrainingForm() {
               <SelectInput
                 value={`${gpuIDs}`}
                 onChange={value => setGpuIDs(value)}
-                options={gpuList.map((gpu: any) => ({ value: `${gpu.index}`, label: `GPU #${gpu.index}` }))}
+                options={gpuList.map((gpu: any) => ({ value: `${gpu.index}`, label: `#${gpu.index} ${gpu.name}` }))}
               />
             </div>
             <div className="mx-4 bg-gray-200 dark:bg-gray-800 w-1 h-6"></div>

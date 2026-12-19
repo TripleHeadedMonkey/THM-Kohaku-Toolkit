@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-const prisma = new PrismaClient();
+import { toolkitDbUrl } from './toolkitDb';
+const prisma = new PrismaClient({ datasourceUrl: toolkitDbUrl() });
 
 export default prisma;

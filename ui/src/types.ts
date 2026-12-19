@@ -49,7 +49,11 @@ export interface CpuInfo {
   currentLoad: number;
 }
 
+export interface XpuDevice { index: number; name: string; memoryMiB: number; }
+
 export interface GPUApiResponse {
+  accelerator?: 'xpu';
+  xpuDevices?: XpuDevice[];
   hasNvidiaSmi: boolean;
   gpus: GpuInfo[];
   error?: string;

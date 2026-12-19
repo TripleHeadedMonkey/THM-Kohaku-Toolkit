@@ -1,10 +1,10 @@
-import { PrismaClient } from '@prisma/client';
+import { openToolkitDb } from '@/server/toolkitDb';
 import { defaultDatasetsFolder, defaultDataRoot } from '@/paths';
 import { defaultTrainFolder } from '@/paths';
 import NodeCache from 'node-cache';
 
 const myCache = new NodeCache();
-const prisma = new PrismaClient();
+const prisma = openToolkitDb();
 
 export const flushCache = () => {
   myCache.flushAll();

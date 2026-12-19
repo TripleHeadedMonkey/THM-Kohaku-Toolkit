@@ -15,8 +15,10 @@ def inspect_input(payload,gpu=None,engine_factory=None,device_count=None):
     if not result['ready']:
         return result
     try:
-        from engines.cuda_location import visible_cuda_device
-        visible_cuda_device([gpu],device_count)
+        from engines.accelerator_location import visible_worker_device, require_supported_xpu
+        kind, _ = visible_worker_device([gpu], device_count)
+        if kind == 'xpu':
+            require_supported_xpu(result['draft'], result['compat'])
         if engine_factory is None:
             from engines.kohaku import KohakuMossEngine
             engine_factory=KohakuMossEngine
@@ -48,7 +50,7 @@ def model_asset_check(payload):
 
 def main():
     p=ArgumentParser(description=__doc__)
-    p.add_argument('--native-gpu',type=int,help='Also validate on this visible CUDA device, without loading model weights')
+    p.add_argument('--native-gpu',type=int,help='Also validate on this visible GPU in the selected worker runtime, without loading weights')
     p.add_argument('--asset-plan-only',action='store_true',help='Report missing supported model files without downloading or loading weights')
     a=p.parse_args()
     try:

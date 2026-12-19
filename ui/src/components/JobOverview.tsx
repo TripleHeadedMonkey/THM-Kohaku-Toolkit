@@ -158,7 +158,7 @@ export default function JobOverview({ job }: JobOverviewProps) {
       {/* GPU Widget Panel */}
       <div className="col-span-1">
         <div>{isCPUInfoLoaded && cpuInfo && <CPUWidget cpu={cpuInfo} />}</div>
-        <div className="mt-4">{isGPUInfoLoaded && gpuList.length > 0 && <GPUWidget gpu={gpuList[0]} />}</div>
+        <div className="mt-4">{isGPUInfoLoaded && gpuList.length > 0 && ('memoryMiB' in gpuList[0] ? <div>Intel XPU: {gpuList[0].name} ({gpuList[0].memoryMiB} MiB)</div> : <GPUWidget gpu={gpuList[0]} />)}</div>
         <div className="mt-4">
           <FilesWidget jobID={job.id} />
         </div>

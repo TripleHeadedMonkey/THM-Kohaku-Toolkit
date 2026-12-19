@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { openToolkitDb } from '@/server/toolkitDb';
 import path from 'path';
 import fs from 'fs';
 import { getTrainingFolder } from '@/server/settings';
@@ -9,7 +9,7 @@ import sqlite3 from 'sqlite3';
 
 export const runtime = 'nodejs';
 
-const prisma = new PrismaClient();
+const prisma = openToolkitDb();
 
 function openDb(filename: string) {
   const db = new sqlite3.Database(filename);

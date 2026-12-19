@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   catch (err) { return NextResponse.json({ error: (err as Error).message }, { status: 500 }); }
   const gpu = request.nextUrl.searchParams.get('nativeGpu');
   if (gpu !== null && !/^\d{1,4}$/.test(gpu)) {
-    return NextResponse.json({ error: 'Select one valid CUDA device' }, { status: 400 });
+    return NextResponse.json({ error: 'Select one valid GPU index' }, { status: 400 });
   }
   const script = path.resolve(process.cwd(), '..', 'backend', 'inspect_job.py');
   return await new Promise<NextResponse>((resolve) => {

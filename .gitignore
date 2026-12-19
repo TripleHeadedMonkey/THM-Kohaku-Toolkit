@@ -17,3 +17,6 @@ kohaku_host_settings.json
 /dependencies/
 /models/
 /.setup-cache/
+/toolkit-local-runtime.*.json
+/ui/prisma/.toolkit-xpu.prisma
+/output-xpu/

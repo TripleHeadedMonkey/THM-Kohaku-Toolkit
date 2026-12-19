@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { openToolkitDb } from '@/server/toolkitDb';
 import { getTrainingFolder } from '@/server/settings';
 import path from 'path';
 import fs from 'fs';
 
-const prisma = new PrismaClient();
+const prisma = openToolkitDb();
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ jobID: string }> }) {
   const { jobID } = await params;

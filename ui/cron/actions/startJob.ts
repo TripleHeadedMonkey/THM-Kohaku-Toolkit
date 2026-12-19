@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 import path from 'path';
 import { kohakuPython } from '../kohakuRuntime';
 import prisma from '../prisma';
+import { toolkitDbPath } from '../toolkitDb';
 
 // Claim before spawning so two worker ticks cannot start the same job. The
 // Python launcher refuses incomplete mappings before loading the model.
@@ -12,7 +13,7 @@ export default async function startJob(jobID: string) {
   });
   if (claimed.count !== 1) return;
   const script = path.resolve(process.cwd(), '..', 'backend', 'ui_launcher.py');
-  const db = path.resolve(process.cwd(), '..', 'aitk_db.db');
+  const db = toolkitDbPath();
   try {
     const child = spawn(kohakuPython(), [script, db, jobID], {
       windowsHide: true, stdio: 'ignore', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },

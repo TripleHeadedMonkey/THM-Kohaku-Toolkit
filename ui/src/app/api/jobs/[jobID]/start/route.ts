@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { openToolkitDb } from '@/server/toolkitDb';
 import { spawn } from 'child_process';
 import { createHash } from 'crypto';
 import path from 'path';
 import { kohakuPython } from '../../../../../../cron/kohakuRuntime';
 
-const prisma = new PrismaClient();
+const prisma = openToolkitDb();
 const consentKey = 'thm_approved_model_downloads';
 type AssetKnob = 'WEIGHTS' | 'TEXT_ENCODER' | 'VAE';
 interface AssetPlan {

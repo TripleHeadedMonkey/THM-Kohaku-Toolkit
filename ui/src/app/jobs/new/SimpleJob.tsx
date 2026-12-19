@@ -217,7 +217,7 @@ export default function SimpleJob({
               value={`${gpuIDs}`}
               docKey="gpuids"
               onChange={value => setGpuIDs(value)}
-              options={gpuList.map((gpu: any) => ({ value: `${gpu.index}`, label: `GPU #${gpu.index}` }))}
+              options={gpuList.map((gpu: any) => ({ value: `${gpu.index}`, label: `#${gpu.index} ${gpu.name}` }))}
             />
             {disableSections.includes('trigger_word') ? null : (
               <TextInput
