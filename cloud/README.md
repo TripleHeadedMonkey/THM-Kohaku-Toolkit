@@ -42,6 +42,36 @@ to other users. The UI assumes a trusted owner inside an isolated Pod; it is not
 a shared, multi-tenant app. A custom proxy may require `THM_PUBLIC_ORIGIN` set to
 its HTTPS origin.
 
+## Fresh GitHub installs
+
+For an image verified with the fresh installer, set `THM_TOOLKIT_UPDATE=fresh`
+in the RunPod template. The setting applies only to a fresh **workspace**,
+not every new container: a workspace with an existing database, SQLite
+sidecar or checkpoints does not fetch the moving GitHub branch. With the
+setting absent, new workspaces also use the image-bundled Toolkit.
+
+On a fresh workspace, the installer resolves `TripleHeadedMonkey/THM-Kohaku-Toolkit`
+main to one exact Git commit, installs that checkout and the trainer commit in
+its `trainer-lock.json`, and prints both SHAs in the startup logs. Build and
+CPU validation run as the service user, without Pod secrets. The install
+requires GitHub and dependency access plus at least 12 GiB free on the
+**container disk**. It can take substantially longer than booting the baked
+image, especially when the trainer pin changes. Model weights are not downloaded
+by the installer. No changes are made while a Pod is already running.
+
+The two SHAs are recorded on the workspace only after the install builds. If
+the initial fetch or build fails, startup stops without creating a queue; fix
+the dependency or network issue and retry, or explicitly choose `baked` for
+a fresh workspace. A restart reuses the selected release. A replacement
+container with that volume rebuilds **those exact commits**, never latest
+main. An existing pre-installer workspace without a record uses the image's
+bundled Toolkit/trainer pair. Use the original image if its schema is
+incompatible. Startup checks the SQLite schema read-only before parking
+jobs; it never applies a migration or switches revisions on failure.
+
+Only NVIDIA CUDA is configured by this RunPod image. Windows Intel XPU is
+not a RunPod capability.
+
 ## Model weights, datasets, and outputs
 
 Use a real Runpod **network volume**, not just a container directory called

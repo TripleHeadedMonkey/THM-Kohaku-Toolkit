@@ -1,16 +1,18 @@
 name: Check cloud image
 on:
   push:
-    branches: [cloud/runpod-preview]
+    branches: [cloud/runpod-preview, cloud/runpod-latest-install]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build-and-check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Test fresh install and legacy queue guards
+        run: python3 -B cloud/test_install_latest.py
       - name: Test the gateway
         run: node --test cloud/gateway.test.mjs
       - name: Check Runpod smoke runner without credentials or billing
@@ -128,3 +130,39 @@ jobs:
           await_ui
           sudo test -s "$fuse_dir/thm-kohaku/aitk_db.db"
           test "$(sudo stat -c %u "$fuse_dir/thm-kohaku")" = 10001
+      - name: Check a real fresh GitHub install without renting a GPU
+        shell: bash
+        run: |
+          set -euo pipefail
+          export THM_UI_PASSWORD="$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$THM_UI_PASSWORD"
+          volume="$(mktemp -d)"
+          chmod 0755 "$volume"
+          name=thm-kohaku-fresh-ci
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" -p 127.0.0.1:18080:8080 \
+            -e THM_UI_PASSWORD -e THM_TOOLKIT_UPDATE=fresh \
+            --mount "type=bind,source=$volume,target=/workspace" thm-kohaku:ci
+          await_ui() {
+            for i in {1..240}; do
+              if curl -fsS --max-time 3 --user "thm:$THM_UI_PASSWORD" \
+                -H 'Sec-Fetch-Site: same-origin' http://127.0.0.1:18080/api/jobs 2>/dev/null |
+                python3 -c 'import json,sys; assert json.load(sys.stdin)=={"jobs":[]}' 2>/dev/null; then
+                return 0
+              fi
+              if [[ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]]; then break; fi
+              sleep 5
+            done
+            docker logs "$name"
+            return 1
+          }
+          await_ui
+          test "$(curl -sS --max-time 3 -o /dev/null -w "%{http_code}" \
+            http://127.0.0.1:18080/api/settings)" = 401
+          record="$volume/thm-kohaku/.toolkit-install-v1.json"
+          before="$(sudo cat "$record")"
+          python3 -c 'import json,re,sys; r=json.loads(sys.argv[1]); assert set(r)=={"version","toolkit","trainer"} and r["version"]==1 and all(re.fullmatch("[0-9a-f]{40}",r[x]) for x in ("toolkit","trainer"))' "$before"
+          docker restart "$name" >/dev/null
+          await_ui
+          test "$(sudo cat "$record")" = "$before"
+          docker logs "$name" 2>&1 | grep -F 'THM install: reused Toolkit'

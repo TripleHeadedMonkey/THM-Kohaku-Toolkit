@@ -28,7 +28,8 @@ RUN set -eu; installed=0; \
     done; \
     test "$installed" = 1; \
     rm -rf /var/lib/apt/lists/*; \
-    groupadd -g 10001 thm; useradd -m -u 10001 -g 10001 thm
+    groupadd -g 10001 thm; useradd -m -u 10001 -g 10001 thm \
+    && install -d -o thm -g thm -m 0750 /var/lib/thm-toolkit
 COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node_runtime /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
@@ -46,8 +47,11 @@ COPY cloud /opt/thm/cloud
 RUN python3 -B cloud/prepare-container.py \
     && python3 -B backend/run_public_cpu_tests.py \
     && python3 -B cloud/test_init_state.py \
+    && python3 -B cloud/test_install_latest.py \
     && cd ui && npm ci --no-audit --no-fund \
+    && export THM_PRISMA_DB_URL=file:/opt/thm/cloud/schema.db \
     && npm exec -- prisma generate \
+    && npm exec -- prisma db push --skip-generate \
     && node node_modules/typescript/bin/tsc --noEmit --incremental false \
     && npm run build \
     && npm cache clean --force \

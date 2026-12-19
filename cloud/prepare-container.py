@@ -15,10 +15,16 @@ def replace_once(path: str, before: str, after: str) -> None:
 
 
 replace_once("ui/prisma/schema.prisma", 'url      = "file:../../aitk_db.db"',
-             'url      = "file:/workspace/thm-kohaku/aitk_db.db"')
-replace_once("ui/cron/actions/startJob.ts",
-             "const db = path.resolve(process.cwd(), '..', 'aitk_db.db');",
-             "const db = process.env.THM_DB_PATH || path.resolve(process.cwd(), '..', 'aitk_db.db');")
+             'url      = env("THM_PRISMA_DB_URL")')
+worker = Path("ui/cron/actions/startJob.ts").read_text(encoding="utf-8")
+if "const db = toolkitDbPath();" in worker:
+    resolver = Path("ui/cron/toolkitDb.ts").read_text(encoding="utf-8")
+    if "process.env.KOHAKU_TOOLKIT_DB_PATH" not in resolver:
+        raise RuntimeError("Container database resolver changed")
+else:
+    replace_once("ui/cron/actions/startJob.ts",
+                 "const db = path.resolve(process.cwd(), '..', 'aitk_db.db');",
+                 "const db = process.env.THM_DB_PATH || path.resolve(process.cwd(), '..', 'aitk_db.db');")
 # Build without an external font fetch; the cloud image uses system fonts.
 replace_once("ui/src/app/layout.tsx", "import { Inter } from 'next/font/google';\n", "")
 replace_once("ui/src/app/layout.tsx", "const inter = Inter({ subsets: ['latin'] });\n", "")
