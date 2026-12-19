@@ -8,6 +8,7 @@ import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { openConfirm } from './ConfirmModal';
 import { apiClient } from '@/utils/api';
 import { isVideo } from '@/utils/basic';
+import { adjacentNativeSample, nativeSample, sampleStepTimeline } from './sampleStepTimeline';
 
 interface Props {
   imgPath: string | null; // current image path
@@ -63,10 +64,10 @@ export default function SampleImageViewer({
         return ii;
       }
       ii.filename = filename;
-      const kohaku = imgPath.replace(/\\/g, '/').match(/\/step_(\d{8})\/(\d{3})\.png$/i);
+      const kohaku = nativeSample(imgPath);
       if (kohaku) {
-        ii.step = Number(kohaku[1]);
-        ii.promptIdx = Number(kohaku[2]);
+        ii.step = kohaku.step;
+        ii.promptIdx = kohaku.slot;
         return ii;
       }
       const parts = filename
@@ -96,33 +97,46 @@ export default function SampleImageViewer({
     return sampleImages.findIndex(img => img === imgPath);
   }, [imgPath, sampleImages]);
 
-  const handleArrowUp = useCallback(() => {
-    if (currentIndex === -1) return;
-    setImageAtIndex(currentIndex - numSamples);
-  }, [numSamples, currentIndex, setImageAtIndex]);
-
-  const handleArrowDown = useCallback(() => {
-    if (currentIndex === -1) return;
-    setImageAtIndex(currentIndex + numSamples);
-  }, [numSamples, currentIndex, setImageAtIndex]);
+  const timeline = useMemo(() => sampleStepTimeline(imgPath, sampleImages), [imgPath, sampleImages]);
+  const timelineIndex = timeline.findIndex(sample => sample.path === imgPath);
+  const moveStep = useCallback((delta: number) => {
+    if (timelineIndex >= 0) {
+      const next = timeline[timelineIndex + delta];
+      if (next) onChange(next.path);
+      return;
+    }
+    if (currentIndex !== -1) setImageAtIndex(currentIndex + delta * numSamples);
+  }, [timeline, timelineIndex, onChange, currentIndex, numSamples, setImageAtIndex]);
+  const handleArrowUp = useCallback(() => moveStep(-1), [moveStep]);
+  const handleArrowDown = useCallback(() => moveStep(1), [moveStep]);
 
   const handleArrowLeft = useCallback(() => {
+    if (imgPath && nativeSample(imgPath)) {
+      const next = adjacentNativeSample(imgPath, sampleImages, -1);
+      if (next) onChange(next);
+      return;
+    }
     if (currentIndex === -1) return;
     if (imgInfo.promptIdx === 0) return;
     const minIdx = currentIndex - imgInfo.promptIdx;
     const nextIdx = currentIndex - 1;
     if (nextIdx < minIdx) return;
     setImageAtIndex(nextIdx);
-  }, [sampleImages, currentIndex, imgInfo.promptIdx, setImageAtIndex]);
+  }, [imgPath, sampleImages, currentIndex, imgInfo.promptIdx, onChange, setImageAtIndex]);
 
   const handleArrowRight = useCallback(() => {
+    if (imgPath && nativeSample(imgPath)) {
+      const next = adjacentNativeSample(imgPath, sampleImages, 1);
+      if (next) onChange(next);
+      return;
+    }
     if (currentIndex === -1) return;
     const stepMinIdx = currentIndex - imgInfo.promptIdx;
     const maxIdx = stepMinIdx + numSamples - 1;
     const nextIdx = currentIndex + 1;
     if (nextIdx > maxIdx) return;
     setImageAtIndex(nextIdx);
-  }, [sampleImages, currentIndex, imgInfo.promptIdx, setImageAtIndex]);
+  }, [imgPath, sampleImages, currentIndex, imgInfo.promptIdx, onChange, setImageAtIndex]);
 
   const sampleItem = useMemo<SampleItem | null>(() => {
     if (!sampleConfig) return null;
@@ -167,7 +181,8 @@ export default function SampleImageViewer({
   // keyboard events while open
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!isOpen) return;
+      if (!isOpen || (event.key !== 'Escape' && event.target instanceof HTMLElement &&
+        event.target.closest('input, select, textarea, button, [contenteditable="true"]'))) return;
       switch (event.key) {
         case 'Escape':
           onCancel();
@@ -226,6 +241,25 @@ export default function SampleImageViewer({
                   />
                 ))}
             </div>
+
+            {timelineIndex >= 0 && timeline.length > 1 && (
+              <div className="flex flex-wrap items-center gap-3 bg-gray-900 px-4 py-2 text-sm" aria-label="Preview timeline">
+                <button type="button" disabled={timelineIndex === 0} onClick={() => moveStep(-1)}
+                  className="rounded border border-gray-600 px-2 py-1 disabled:opacity-40">Previous step</button>
+                <label className="flex min-w-48 flex-1 items-center gap-2">
+                  <span>Step {timeline[timelineIndex].step.toLocaleString()}</span>
+                  <input type="range" className="min-w-24 flex-1" min={0} max={timeline.length - 1}
+                    step={1} value={timelineIndex} aria-label="Saved preview step"
+                    aria-valuetext={`Step ${timeline[timelineIndex].step}`}
+                    onChange={e => { const next = timeline[Number(e.target.value)]; if (next) onChange(next.path); }} />
+                </label>
+                <button type="button" disabled={timelineIndex === timeline.length - 1} onClick={() => moveStep(1)}
+                  className="rounded border border-gray-600 px-2 py-1 disabled:opacity-40">Next step</button>
+                <p className="basis-full text-xs text-gray-400">
+                  Sample slot {imgInfo.promptIdx + 1}. Previews show saved steps; prompts and seeds may have changed on resume.
+                </p>
+              </div>
+            )}
             {/* # make full width */}
             <div className="bg-gray-950 text-sm flex justify-between items-center px-4 py-2">
               <div className="flex-1 relative h-10 min-w-0">
