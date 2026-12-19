@@ -31,4 +31,12 @@ Both runs completed nine optimizer steps without skips on the same Windows PC, r
 | Intel Arc A380 (6 GB), XPU | 2.14.1+xpu | 183.95 s | 32.29 s | 8.24 s |
 | NVIDIA GeForce RTX 3090 (24 GB), CUDA | 2.14.1+cu130 | 57.03 s | 15.82 s | 1.57 s |
 
-The 3090 delivered about 5.26 times the warm step throughput in this test. The first two updates include cold costs such as caption encoding and compilation; they are not included in the warm median. Validation on physical Arc A380 hardware covers clean installation, GPU selection, Base LoRA training, checkpoint resume, and ComfyUI adapter export. It does not establish performance at other resolutions, full fine-tuning support, or results for other Intel cards.
+The 3090 delivered about 5.26 times the warm step throughput in this test. The first two updates include cold costs such as caption encoding and compilation; they are not included in the warm median. Validation on physical Arc A380 hardware covers clean installation, GPU selection, Base LoRA training, checkpoint resume, and ComfyUI adapter export. It does not establish performance at other resolutions or on other Intel cards. The released Toolkit job queue remains LoRA-only on XPU.
+
+## Experimental full fine-tuning on Arc A380
+
+A standalone trainer smoke test completed six full-weight optimizer updates at 128 × 128 on a physical 6 GB Intel Arc A380, with Intel driver `32.0.101.9261` and PyTorch `2.14.1+xpu`. It trained the MOSS Base diffusion transformer, not the frozen text encoder. The test used synthetic data, batch one, BF16, streamed AdaFactor with blocking optimizer transfers, two resident swap blocks, activation and gradient offload, plain PyTorch kernels instead of Triton, and Math attention. No weights, checkpoints, or previews were saved.
+
+All six losses and gradient norms were finite with no skipped updates. The optimizer audit verified that all 252 streamed tensor step counters advanced on every update. The first update took **83.90 seconds**; the median for steps 3–6 was **68.97 seconds per update**. One Windows process-memory sample during training showed **4.81 GiB dedicated** and **16.01 GiB shared GPU memory**. Those are a snapshot, not peaks. This required system-memory offloading and is not a claim that the full model fits entirely in 6 GB of VRAM.
+
+The same recipe with the default optimized kernel selection reported non-finite values on this driver. That does not identify the failing operation or invalidate the previously verified LoRA path. This result is an experimental smoke test, not a claim of convergence, practical throughput, high-resolution support, checkpoint/resume support, or availability in the Toolkit UI.
