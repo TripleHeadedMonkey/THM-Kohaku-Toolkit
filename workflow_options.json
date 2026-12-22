@@ -1,0 +1,494 @@
+{
+  "job-preflight": {
+    "label": "Job preflight",
+    "prompt": "How much validation do you want?",
+    "options": [
+      {
+        "id": "check",
+        "label": "Check settings",
+        "effect": "Validate the current draft without launching.",
+        "time": "Quick; no training.",
+        "tradeoff": "Checks configuration, not training quality.",
+        "needs": "A local draft and trainer.",
+        "status": "shipped"
+      },
+      {
+        "id": "isolated",
+        "label": "Isolated smoke test",
+        "effect": "Plan a tiny test outside the normal queue.",
+        "time": "Extra setup and a brief GPU run if authorized.",
+        "tradeoff": "Tests the exercised path only; not a quality benchmark.",
+        "needs": "Scratch folder, local assets, and a free GPU.",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": "check",
+      "reason": "Validate the current draft without spending GPU time."
+    },
+    "questions": [
+      {
+        "label": "Job draft",
+        "prompt": "Identify which draft and model profile to check."
+      },
+      {
+        "label": "Resources",
+        "prompt": "Specify the GPU or disk constraint that would change the plan."
+      }
+    ]
+  },
+  "caption-prep": {
+    "label": "Caption Prep",
+    "prompt": "What output do you want from the verified caption?",
+    "options": [
+      {
+        "id": "condensed",
+        "label": "Condensed prose",
+        "effect": "Preview a short subject-first caption.",
+        "time": "Fast local parse.",
+        "tradeoff": "May omit background detail.",
+        "needs": "Verified structured caption and pinned trainer parser.",
+        "status": "shipped"
+      },
+      {
+        "id": "tags",
+        "label": "Tags",
+        "effect": "Preview compact labels and short phrases.",
+        "time": "Fast local parse.",
+        "tradeoff": "Less room for relationships and nuance.",
+        "needs": "Verified structured caption and pinned trainer parser.",
+        "status": "shipped"
+      },
+      {
+        "id": "both",
+        "label": "Both previews",
+        "effect": "Compare compact prose and tags without replacing the source.",
+        "time": "Both are generated in the same local parse.",
+        "tradeoff": "Review which details each version keeps.",
+        "needs": "Verified structured caption and pinned trainer parser.",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": "both",
+      "reason": "One local parse returns both useful views, so there is no need to choose upfront."
+    },
+    "questions": [
+      {
+        "label": "Source",
+        "prompt": "Identify the verified structured caption; do not paste sensitive contents here unless needed."
+      },
+      {
+        "label": "Priorities",
+        "prompt": "Which details must the shorter version keep?"
+      }
+    ]
+  },
+  "caption-five-views": {
+    "label": "Five caption views",
+    "prompt": "What do you want to do with the reviewed record?",
+    "options": [
+      {
+        "id": "preview",
+        "label": "Review five variants",
+        "effect": "Compare Names, Title, Anime, Action, and Studio.",
+        "time": "Parsing is quick; reviewing actor and target details takes time.",
+        "tradeoff": "Works only when the pilot is available; no guessed identities.",
+        "needs": "Five-view pilot, reviewed roster and dataset metadata.",
+        "status": "pilot"
+      },
+      {
+        "id": "export",
+        "label": "Export variants",
+        "effect": "Plan sidecars into a new directory; keep the original.",
+        "time": "Adds disk I/O and verification.",
+        "tradeoff": "No overwrite; group variants together when splitting.",
+        "needs": "Reviewed preview and a new destination.",
+        "status": "pilot"
+      }
+    ],
+    "simple": {
+      "choice": "preview",
+      "reason": "Review the five forms before writing copies; requires the pilot."
+    },
+    "questions": [
+      {
+        "label": "Roster and metadata",
+        "prompt": "Identify the reviewed roster and dataset metadata."
+      },
+      {
+        "label": "Review or export scope",
+        "prompt": "Which frames or variant formats are needed? Export uses a new directory."
+      }
+    ]
+  },
+  "grouped-caption-views": {
+    "label": "Grouped caption views",
+    "prompt": "Use one target or three views?",
+    "options": [
+      {
+        "id": "single",
+        "label": "Single original view",
+        "effect": "Keep the baseline caption and target size.",
+        "time": "One view per update in the ordinary profile.",
+        "tradeoff": "Faster baseline; no multi-view comparison.",
+        "needs": "Supported ordinary Base profile.",
+        "status": "shipped"
+      },
+      {
+        "id": "three",
+        "label": "Three caption/resolution views",
+        "effect": "Try Tags, Condensed, and Original at distinct sizes.",
+        "time": "More work per update; measure warmed steps.",
+        "tradeoff": "Additional views trade speed for varied input; improvement is not guaranteed.",
+        "needs": "Validated structured captions and supported grouped profile.",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": "single",
+      "reason": "Keep the lower-cost verified baseline unless extra views are explicitly wanted."
+    },
+    "questions": [
+      {
+        "label": "Target resolution",
+        "prompt": "What target size should the job keep?"
+      },
+      {
+        "label": "Caption mapping",
+        "prompt": "For three views, which lower sizes and caption variants should be paired?"
+      }
+    ]
+  },
+  "subject-boost": {
+    "label": "Subject Boost",
+    "prompt": "Are you working with a particular named subject?",
+    "options": [
+      {
+        "id": "preview",
+        "label": "Review the named whole subject",
+        "effect": "Match exact caption identity to a reviewed whole-subject mask.",
+        "time": "Mask preparation and review add time.",
+        "tradeoff": "Unclear identity or masks are skipped; not face-only.",
+        "needs": "Local Character Boost pilot and reviewed masks.",
+        "status": "pilot"
+      },
+      {
+        "id": "off",
+        "label": "Leave Subject Boost off",
+        "effect": "Keep ordinary training unchanged.",
+        "time": "No extra Subject Boost pass.",
+        "tradeoff": "Does not target extra identity emphasis.",
+        "needs": "",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": "preview",
+      "reason": "Check exact identity and mask ownership before spending training time."
+    },
+    "questions": [
+      {
+        "label": "Identity",
+        "prompt": "Which exact named whole subject should be boosted?"
+      },
+      {
+        "label": "Strength and scope",
+        "prompt": "What approved masks and pilot strength should the job use?"
+      }
+    ]
+  },
+  "face-boost": {
+    "label": "Face Boost",
+    "prompt": "Do you need regional weighting or a separately described face?",
+    "options": [
+      {
+        "id": "mask-only",
+        "label": "Face-region weighting",
+        "effect": "Use the experimental face-only mask cache with the original full caption.",
+        "time": "Adds model loading, mask generation and review.",
+        "tradeoff": "Does not use the face description as a separate training caption.",
+        "needs": "Local AI Element Boost cache workflow.",
+        "status": "experimental"
+      },
+      {
+        "id": "face-description",
+        "label": "Separate face description",
+        "effect": "Plan face-region conditioning from a grounded description, not the subject name.",
+        "time": "Not available to run in main.",
+        "tradeoff": "Requires a separate implementation; do not substitute mask weighting.",
+        "needs": "A proven per-face description training path.",
+        "status": "planned"
+      }
+    ],
+    "simple": {
+      "choice": null,
+      "reason": "Mask-only weighting and separately described face training are different outcomes. Do not select one in place of the other."
+    },
+    "questions": [
+      {
+        "label": "Face scope",
+        "prompt": "Which face regions are in scope? This is not whole-subject name boosting."
+      },
+      {
+        "label": "Conditioning",
+        "prompt": "Is shared-caption mask weighting sufficient, or do you require separate description conditioning?"
+      }
+    ]
+  },
+  "ai-element-boost": {
+    "label": "AI Element Boost",
+    "prompt": "Which regions matter enough to review?",
+    "options": [
+      {
+        "id": "face",
+        "label": "Faces",
+        "effect": "Prepare face masks; source images and captions remain unchanged.",
+        "time": "Model startup, mask prep and review.",
+        "tradeoff": "Targets a smaller region; not named-subject conditioning.",
+        "needs": "Compatible local vision/editor models and reviewed captions.",
+        "status": "experimental"
+      },
+      {
+        "id": "character",
+        "label": "Whole people",
+        "effect": "Prepare whole-person masks with overlap checks.",
+        "time": "Model startup, mask prep and review.",
+        "tradeoff": "More coverage; higher risk of picking up neighbours.",
+        "needs": "Compatible local vision/editor models and reviewed captions.",
+        "status": "experimental"
+      },
+      {
+        "id": "both",
+        "label": "Faces and people",
+        "effect": "Prepare both region types in a single cache.",
+        "time": "More candidates to prepare and review.",
+        "tradeoff": "Accepted masks share one weight map and the original caption.",
+        "needs": "Compatible local vision/editor models and reviewed captions.",
+        "status": "experimental"
+      },
+      {
+        "id": "off",
+        "label": "Leave off",
+        "effect": "Do not prepare or attach masks.",
+        "time": "No cache prep time.",
+        "tradeoff": "No regional extra weighting.",
+        "needs": "",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": null,
+      "reason": "Select only an already specified region type. Do not guess faces versus whole people or silently disable the feature."
+    },
+    "questions": [
+      {
+        "label": "Region scope",
+        "prompt": "What faces or people should qualify, and which should be skipped?"
+      },
+      {
+        "label": "Inputs and output",
+        "prompt": "Where are the local models and the new cache destination?"
+      }
+    ]
+  },
+  "subject-balance": {
+    "label": "Subject Balance",
+    "prompt": "Do you want to check overrepresentation in shared images?",
+    "options": [
+      {
+        "id": "preview",
+        "label": "Preview balance decisions",
+        "effect": "Compare identities and inspect the masks that would be downweighted.",
+        "time": "Roster and mask review; preview has no training run.",
+        "tradeoff": "Solo and unclear regions remain at normal weight.",
+        "needs": "Isolated Balance pilot and reviewed rosters.",
+        "status": "pilot"
+      },
+      {
+        "id": "off",
+        "label": "Leave off",
+        "effect": "Keep subject weighting unchanged.",
+        "time": "No Balance setup or review.",
+        "tradeoff": "Frequent subjects are not selectively downweighted.",
+        "needs": "",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": "preview",
+      "reason": "Preview selective reductions without touching training."
+    },
+    "questions": [
+      {
+        "label": "Roster",
+        "prompt": "Which reviewed identity roster and masks should count?"
+      },
+      {
+        "label": "Reduction threshold",
+        "prompt": "Keep the tested pilot defaults or specify an alternative to validate?"
+      }
+    ]
+  },
+  "positive-contrast": {
+    "label": "Positive contrast",
+    "prompt": "Keep a fixed strength or vary it across training?",
+    "options": [
+      {
+        "id": "scalar",
+        "label": "Keep the current scalar",
+        "effect": "Keep existing constant contrast or leave contrast off if disabled.",
+        "time": "No schedule setup.",
+        "tradeoff": "Does not vary with training step.",
+        "needs": "",
+        "status": "shipped"
+      },
+      {
+        "id": "schedule",
+        "label": "Schedule strength by step",
+        "effect": "Set keyframes with the native trainer schedule.",
+        "time": "No known fixed runtime cost; measure on the actual job.",
+        "tradeoff": "More control but adds a variable to compare.",
+        "needs": "Supported native Base trainer and valid step-zero keyframes.",
+        "status": "requires-capability"
+      }
+    ],
+    "simple": {
+      "choice": "scalar",
+      "reason": "Keep the verified existing setting unless the request explicitly asks for keyframes."
+    },
+    "questions": [
+      {
+        "label": "Keyframes",
+        "prompt": "For a schedule, set steps and strengths, starting at step zero."
+      },
+      {
+        "label": "Control",
+        "prompt": "Which baseline strength should be used to judge the change?"
+      }
+    ]
+  },
+  "checkpoint-resume": {
+    "label": "Checkpoint resume",
+    "prompt": "Continue the same run or start independently?",
+    "options": [
+      {
+        "id": "resume",
+        "label": "Resume matching checkpoint",
+        "effect": "Restore the job's supported checkpoint state.",
+        "time": "Avoids repeating completed steps; load and validate first.",
+        "tradeoff": "Only supported changes are allowed; a model export cannot substitute.",
+        "needs": "Matching checkpoint and validated recipe.",
+        "status": "shipped"
+      },
+      {
+        "id": "fresh",
+        "label": "Start a fresh draft",
+        "effect": "Keep the old run intact and start a new comparison from its chosen base.",
+        "time": "Recomputes all planned steps.",
+        "tradeoff": "Allows controlled setting changes without claiming resume.",
+        "needs": "New output and validated base/dataset settings.",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": "resume",
+      "reason": "Continue only from a matching checkpoint rather than silently starting from scratch."
+    },
+    "questions": [
+      {
+        "label": "Checkpoint",
+        "prompt": "Which paused job and matching trainer checkpoint should resume?"
+      },
+      {
+        "label": "Allowed change",
+        "prompt": "Keep the saved recipe or specify a supported learning-rate or attention change?"
+      }
+    ]
+  },
+  "training-attention": {
+    "label": "Training attention",
+    "prompt": "Keep the default or compare supported backends?",
+    "options": [
+      {
+        "id": "default",
+        "label": "Preset default",
+        "effect": "Keep current Full Model routing.",
+        "time": "No extra benchmark required.",
+        "tradeoff": "Does not isolate backend effects.",
+        "needs": "",
+        "status": "shipped"
+      },
+      {
+        "id": "compare",
+        "label": "Compare supported backends",
+        "effect": "Compare the current backend with a supported alternative.",
+        "time": "Adds a matched warm-up and timing run.",
+        "tradeoff": "Speed, peak memory and support vary by hardware; do not promise a winner.",
+        "needs": "Supported GPU and isolated comparison draft.",
+        "status": "shipped"
+      },
+      {
+        "id": "resume-switch",
+        "label": "Preview a paused-job switch",
+        "effect": "Use the guarded opt-in to change only the attention backend at resume.",
+        "time": "Validation and checkpoint reload; no mid-run switch.",
+        "tradeoff": "Not a guarantee of bitwise equivalence.",
+        "needs": "Paused Full Model checkpoint and compatible backend.",
+        "status": "requires-capability"
+      }
+    ],
+    "simple": {
+      "choice": "default",
+      "reason": "Keep the verified preset unless the user requests a backend change or benchmark."
+    },
+    "questions": [
+      {
+        "label": "Backend and device",
+        "prompt": "Which compatible backend and GPU should be compared?"
+      },
+      {
+        "label": "Job state",
+        "prompt": "Is this a fresh test or an opted-in switch on a paused job?"
+      }
+    ]
+  },
+  "matched-benchmark": {
+    "label": "Matched benchmark",
+    "prompt": "Do you want a quick feasibility check or comparison evidence?",
+    "options": [
+      {
+        "id": "smoke",
+        "label": "Small smoke test",
+        "effect": "Plan a short isolated check that the setup works.",
+        "time": "Shorter; time from warmed steps, not startup alone.",
+        "tradeoff": "Cannot establish quality or generalize from one result.",
+        "needs": "Baseline and explicit test limits.",
+        "status": "shipped"
+      },
+      {
+        "id": "holdout",
+        "label": "Matched holdout comparison",
+        "effect": "Compare against the baseline on unseen inputs with fixed controls.",
+        "time": "More samples and inspection time.",
+        "tradeoff": "More informative; still limited by sample size and coverage.",
+        "needs": "Holdout set, baseline, and acceptance criteria.",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": "smoke",
+      "reason": "Do a short feasibility check before committing to a larger comparison."
+    },
+    "questions": [
+      {
+        "label": "Control and change",
+        "prompt": "What baseline and single change should we compare?"
+      },
+      {
+        "label": "Budget and pass criteria",
+        "prompt": "How much time or how many examples, and what counts as an improvement?"
+      }
+    ]
+  }
+}

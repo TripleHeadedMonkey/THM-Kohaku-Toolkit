@@ -64,6 +64,16 @@ For automatic public Base model setup, choose **MOSS Base** with **INT8 ConvRot*
 
 Use Check job settings before starting. Supported profiles include LoRA and full-model Base training, checkpoint resume, and Comfy-format exports. Verified options and deferred work are listed in RELEASE_CHECKLIST.md and POST_RELEASE_BACKLOG.md.
 
+## Recommended workflow: agent-assisted control
+
+For multi-step workflows, we recommend a local model or desktop assistant with access to this Toolkit checkout. Describe the result you want, such as "prepare these captions" or "preview Subject Boost for this dataset." The [repo skills and index](AGENTS.md) explain when to use each feature, which inputs it needs, what it changes, and how to verify it.
+
+Try `python -B kohaku_workflows.py guide` for the local text menu. **Simple** recommends a balanced default and skips routine settings questions. **Advanced** walks through the settings and explains the time and quality trade-offs. The menu itself makes no changes. When you've asked the agent to carry out the plan, it checks prerequisites, previews consequential changes where supported, validates with the normal Toolkit controls, and verifies the result after starting the requested work.
+
+Manual controls and local execution are first-class. Agent control uses the same settings and validation rather than replacing the UI. No specific model or hosted service is required for the shipped local workflows.
+
+[Subject Boost](.agents/skills/kohaku-subject-boost/SKILL.md) uses a name for the whole subject. [Face Boost](.agents/skills/kohaku-face-boost/SKILL.md) uses a description for the face region only. Their skills are included here; they distinguish available local mask tools and pilots from training modes that aren't in the release.
+
 ## Documentation
 
 - [Verified features and limits](docs/CAPABILITIES.md)
