@@ -399,7 +399,8 @@ def inspect_job(job):
             errors.append('Only the single selected CUDA device is currently supported')
         for key in sorted(set(process) - {'type', 'training_folder', 'sqlite_db_path', 'device',
                                            'trigger_word', 'preserve_trigger_on_caption_dropout', 'performance_log_every', 'network', 'save',
-                                           'datasets', 'train', 'logging', 'model', 'sample', 'first_sample', 'kohaku_options'}):
+                                           'datasets', 'train', 'logging', 'model', 'sample', 'first_sample', 'kohaku_options',
+                                           'kohaku_signed_loss', 'kohaku_name_only', 'kohaku_caption_cuts_folder'}):
             errors.append('Unmapped process setting: ' + key)
         outputs = {}
         from skins.aitk_outputs import preview, preview_format, preview_options, save, official_preview_inputs
@@ -2003,7 +2004,40 @@ def inspect_job(job):
                 exact_resume = True
         except ValueError as exc:
             errors.append(str(exc))
-        return {'draft': draft, 'compat': {**({'subject_boost':subject_boost} if subject_boost else {}), 'preserve_dropped_trigger': trigger if preserve_active else '', 'adapter_export_dtype':save_dtype,
+        from scheduled_job import policy as scheduled_policy
+        scheduled = None
+        try:
+            scheduled = scheduled_policy(process, draft,
+                                         base=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile,
+                                         external_masks=external_masks_active)
+            if scheduled:
+                exact_resume = True
+                if unload_text or resume_controls or resume_rate is not None or init_lora:
+                    raise ValueError('Scheduled updates require exact resume and an online frozen encoder.')
+                draft.setdefault('NUM_WORKERS', 0)
+                draft.setdefault('TEXT_CACHE', 'online')
+                if draft.get('OUTPUT_DIR') and draft.get('RUN_NAME') and draft.get('TEXT_CACHE') == 'online':
+                    draft.setdefault('CACHE_DIR', str(Path(draft['OUTPUT_DIR']) / draft['RUN_NAME'] / 'cache'))
+        except ValueError as exc:
+            errors.append(str(exc))
+        from caption_cuts import policy as caption_cuts_policy
+        caption_cuts = None
+        try:
+            caption_cuts = caption_cuts_policy(process.get('kohaku_caption_cuts_folder'), draft,
+                                              base=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile)
+            if caption_cuts:
+                draft.setdefault('NUM_WORKERS', 0)
+                draft.setdefault('TEXT_CACHE', 'online')
+                if draft.get('OUTPUT_DIR') and draft.get('RUN_NAME'):
+                    draft.setdefault('CACHE_DIR', str(Path(draft['OUTPUT_DIR']) / draft['RUN_NAME'] / 'cache'))
+                exact_resume = True
+                if unload_text or priority_dataset_triggers or trigger:
+                    raise ValueError('Reviewed caption cuts need online text and no automatically added caption trigger.')
+        except ValueError as exc:
+            errors.append(str(exc))
+        return {'draft': draft, 'compat': {**({'scheduled_updates':scheduled} if scheduled else {}),
+                                            **({'reviewed_caption_cuts':caption_cuts} if caption_cuts else {}),
+                                            **({'subject_boost':subject_boost} if subject_boost else {}), 'preserve_dropped_trigger': trigger if preserve_active else '', 'adapter_export_dtype':save_dtype,
                                             **({'dataset_preserve_triggers':per_dataset_preservation} if per_dataset_preservation is not None else {}),
                                             **({'adapter_export_style':save_style} if save_style else {}),
                                             'per_example_loss':sample_loss,

@@ -1,15 +1,51 @@
-# Signed Subject Boost (local CLI)
+# Signed Loss and Name-only updates
 
 The signed-loss recipe is independent of ordinary Subject Boost. It applies an extra
 loss term of -0.5 to explicitly planned updates using targets generated from the same
 frozen MOSS Base. It does not replace the original positive training pass.
 
+## From the job screen
+
+In a MOSS Base adapter job, open **Training**. **Signed Loss** and **Name-only**
+each have their own toggle, settings, and **Apply tested preset** button. Applying
+one preset leaves other features and job settings intact. The verified settings
+are a signed coefficient of -0.5 for 10% of updates, and Name-only for 28/300 of
+updates. If both are enabled, the Name-only preset overlaps with 10% of the
+signed updates (3 of 30 in a 300-update run).
+
+Signed Loss uses a frozen-base target and requires neither named captions nor
+masks. Its target sampler settings are separate from training previews. Name-only uses matching `<stem>.name.txt` files containing one reviewed
+`/@name/` tag and needs no targets by itself. Images without a valid tag are
+not selected for a Name-only update. Those updates use the name instead of the
+caption mix and skip regional loss; other updates retain their normal caption
+and any separately enabled Subject Boost. Caption Priority can use the built-in variants or a **Reviewed caption cuts
+folder**. With the tested 40/20/40 weights and a reviewed bank, it rotates
+Action/Pose with Scene, and Form/Texture with Mode, as in the tested combination.
+The reviewed bank can also be used without Signed Loss or Name-only. Each JSON
+must use the image stem, and its full caption must match the image sidecar.
+
+Choose a flat folder with unique image stems and matching `.txt` captions.
+Supported profiles use one CUDA device, MOSS Base LoRA or deferred Automagic3
+LoHa, MSE, batch and accumulation one, a frozen online text encoder, and no
+competing global masks or compiled/fused updates. Subject Boost can be selected
+separately. To use the verified LoHa contrast combination, choose non-fused
+Automagic3 and the tested Blank Preservation preset, which uses the selected
+base weights as its frozen teacher. For the 24 GB CUDA LoHa profile, enable
+the separate **Gradient Checkpointing** and text cache settings; the tested
+combined run uses block checkpointing and encoder/model streaming. Feature
+presets do not change these memory settings. Keep the job's prepared inputs
+and original settings to resume the same job. Resuming does not extend a
+completed schedule.
+
+## From the terminal
+
 Run `python backend/run_signed_subject_boost.py --help` with the compatible Kohaku
-trainer installed. Supply the native trainer config, the per-image caption bank, an
-ordered update plan, the frozen-model target manifest, and either a reviewed Subject
-Boost manifest or `--prepare-masks OUTPUT_DIR`. The latter uses the same automatic
-mask pipeline as the ordinary Subject Boost worker and requires an explicit
-`--start`. Otherwise the command only checks the inputs.
+trainer installed. Supply the native config, caption bank and ordered update plan.
+For signed updates supply a verified target manifest or `--prepare-targets OUTPUT_DIR`.
+For Subject Boost, supply a reviewed mask manifest or `--prepare-masks OUTPUT_DIR`.
+Omit both mask flags for mask-free training, and omit both target flags when the
+plan contains no signed updates. Automatic preparation requires explicit `--start`;
+otherwise the command only checks saved inputs.
 
 Generate an ordered plan on CPU using the native trainer's image order. Choose the counts for name-only updates, signed updates, and updates that count toward both. This writes new JSON without starting training:
 
@@ -38,7 +74,7 @@ match the frozen model and plan. For a fresh workflow with both preparation stag
 python backend/run_signed_subject_boost.py --config native.json --caption-bank captions --plan updates.json --prepare-targets work/signed --prepare-masks work/masks --start
 ```
 
-This CLI is not the graphical job-queue workflow or Face Boost.
+This CLI is independent of Face Boost.
 
 
 ## Local execution and desktop agents
@@ -59,8 +95,8 @@ Use a native checkpoint directory from this signed recipe, not an inference
 adapter. In a copy of the original config, set `RESUME` to the absolute path
 of a saved `step_XXXXXXXX` directory and choose a new `RUN_NAME`. Keep the
 original total `STEPS`, caption bank, step plan, model, data and
-training settings. Pass the same verified `--mask-manifest` and
-`--target-manifest` instead of regenerating inputs. The launcher prints the exact two manifest paths; use those paths rather than guessing the cache folder.
+training settings. Pass the same verified manifests for whichever features used them, rather than
+regenerating inputs. The launcher prints their paths; use those paths rather than guessing the cache folder.
 
 ```shell
 python backend/run_signed_subject_boost.py --config resume.json --caption-bank captions --plan updates.json --target-manifest work/signed/manifest.json --mask-manifest path/from/launcher/subject-boost-manifest.json --start

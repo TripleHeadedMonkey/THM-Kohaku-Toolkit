@@ -334,6 +334,10 @@ export interface SliderConfig {
 }
 
 export interface ProcessConfig {
+  kohaku_caption_cuts_folder?: string;
+  kohaku_signed_loss?: { enabled: boolean; coefficient?: number; update_fraction?: number; target_width?: number; target_seed?: number;
+    target_steps?: number; target_cfg?: number; target_shift?: number; target_skip_layers?: number[] };
+  kohaku_name_only?: { enabled: boolean; update_fraction?: number; signed_overlap_fraction?: number };
   kohaku_options?: Record<string, unknown>;
   type: string;
   sqlite_db_path?: string;

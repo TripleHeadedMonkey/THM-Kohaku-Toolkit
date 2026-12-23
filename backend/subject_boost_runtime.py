@@ -191,7 +191,16 @@ def load_subject_boost_manifest(manifest_path, dataset_path):
     return rows, hashlib.sha256(payload).hexdigest()
 
 
-def validate_subject_boost_config(config, dataset_path):
+def supports_adapter(config):
+    """Keep job translation and native validation on the same tested adapter set."""
+    return config.get("ALGO", "lora") == "lora" or (
+        config.get("ALGO") == "loha"
+        and config.get("OPTIMIZER") == "automagic3"
+        and (config.get("OPTIMIZER_KWARGS") or {}).get("fused") is False
+    )
+
+
+def validate_subject_boost_config(config, dataset_path, *, feature="Subject Boost"):
     """Check only compatibility; leave native trainer configuration untouched."""
     datasets = config.get("DATASETS") or ()
     unsafe = (
@@ -206,14 +215,7 @@ def validate_subject_boost_config(config, dataset_path):
         or not datasets[0].get("path")
         or Path(datasets[0]["path"]).resolve() != Path(dataset_path).resolve()
         or config.get("VARIANT", "base") != "base"
-        or (
-            config.get("ALGO", "lora") != "lora"
-            and not (
-                config.get("ALGO") == "loha"
-                and config.get("OPTIMIZER") == "automagic3"
-                and (config.get("OPTIMIZER_KWARGS") or {}).get("fused") is False
-            )
-        )
+        or not supports_adapter(config)
         or config.get("BATCH_SIZE", 1) != 1 or config.get("GRAD_ACC", 1) != 1
         or config.get("NUM_WORKERS", 0) != 0 or config.get("LOSS", "mse") != "mse"
         or config.get("TEXT_CACHE") == "offline"
@@ -224,7 +226,7 @@ def validate_subject_boost_config(config, dataset_path):
         or any((config.get("OPTIMIZER_KWARGS") or {}).get(flag) for flag in ("fused", "in_backward"))
         or any(config.get(k) for k in unsafe)
     ):
-        raise ValueError("Subject Boost requires single-device MOSS Base LoRA or deferred Automagic3 LoHa, one matching folder, "
+        raise ValueError(f"{feature} requires single-device MOSS Base LoRA or deferred Automagic3 LoHa, one matching folder, "
                          "batch/accumulation 1, MSE, frozen online text, no compile/loader workers, "
                          "no conflicting masks or loss modes, and a deferred optimizer")
 

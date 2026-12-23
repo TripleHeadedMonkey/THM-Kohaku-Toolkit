@@ -20,6 +20,8 @@ import { FlipHorizontal2, FlipVertical2 } from 'lucide-react';
 import { handleModelArchChange } from './utils';
 import { IoFlaskSharp } from 'react-icons/io5';
 import KohakuOptions from './KohakuOptions';
+import ScheduledUpdateOptions from './ScheduledUpdateOptions';
+import tested from '../../../../../backend/signed_subject_preset.json';
 import ResumeLearningRateField from './ResumeLearningRateField';
 import ResumeTrainingControls from './ResumeTrainingControls';
 import TargetNameField from './TargetNameField';
@@ -725,6 +727,22 @@ export default function SimpleJob({
         <div>
           <Card title="Training">
             <KohakuOptions group="training" jobConfig={jobConfig} setJobConfig={setJobConfig} />
+            {isMoss && !officialMossEdit && mossProcess.kohaku_options?.EDIT_TRAINING !== true &&
+              <ScheduledUpdateOptions process={mossProcess} set={setJobConfig} />}
+            {mossProcess.model.arch === 'moss_image:base' && mossProcess.train.optimizer === 'automagic3' &&
+              <button type="button" className="mb-3 mr-2 rounded border border-gray-500 px-3 py-1 text-sm hover:bg-gray-700"
+                onClick={() => setJobConfig({ ...optim, ...tested.automagic3 }, 'config.process[0].train.optimizer_params')}>
+                Apply tested non-fused Automagic3 settings
+              </button>}
+            {mossProcess.model.arch === 'moss_image:base' && (
+              mossProcess.network?.type === 'loha' || mossProcess.network?.type === 'lora'
+            ) && <button type="button" className="mb-3 rounded border border-gray-500 px-3 py-1 text-sm hover:bg-gray-700"
+              onClick={() => setJobConfig(
+                mossProcess.network?.type === 'loha' ? tested.adapter.loha.starting_lr : tested.adapter.lora.starting_lr,
+                'config.process[0].train.lr',
+              )}>
+              Apply tested {mossProcess.network?.type === 'loha' ? 'LoHa' : 'LoRA'} starting learning rate
+            </button>}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
               <SelectInput label="Learning Rate Schedule" value={jobConfig.config.process[0].train.lr_scheduler ?? 'constant'}
                 onChange={value => {
@@ -1457,6 +1475,13 @@ export default function SimpleJob({
                         Unnamed or uncertain subjects skip the regional boost; the original image still trains normally.
                         This is not Face Boost or a prepared AI Element Boost cache.
                       </p>
+                      <button type="button" className="rounded border border-gray-500 px-3 py-1 text-sm hover:bg-gray-700"
+                        onClick={() => setJobConfig({
+                          ...dataset, kohaku_subject_boost: true,
+                          kohaku_subject_boost_strength: tested.subject_boost.strength,
+                        }, 'config.process[0].datasets[' + i + ']')}>
+                        Apply tested Subject Boost preset
+                      </button>
                       {dataset.kohaku_subject_boost && <NumberInput label="Extra subject-region loss weight"
                         value={dataset.kohaku_subject_boost_strength ?? 0.25}
                         min={0.01} max={1}

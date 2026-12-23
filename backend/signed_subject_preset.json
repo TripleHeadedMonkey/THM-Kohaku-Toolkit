@@ -1,0 +1,69 @@
+{
+  "signed_loss": {
+    "coefficient": -0.5,
+    "update_fraction": 0.1,
+    "target_width": 768,
+    "target_seed": 84600,
+    "target_steps": 30,
+    "target_cfg": 3.0,
+    "target_shift": 5.0,
+    "target_skip_layers": [
+      22
+    ]
+  },
+  "name_only": {
+    "update_fraction": 0.09333333333333334,
+    "signed_overlap_fraction": 0.1
+  },
+  "subject_boost": {
+    "strength": 0.25
+  },
+  "positive_contrast": {
+    "schedule": [
+      [
+        0,
+        1.25
+      ],
+      [
+        89,
+        1.0
+      ]
+    ],
+    "blend": 0.25,
+    "blend_left": 0.15,
+    "blend_right": 0.35
+  },
+  "adapter": {
+    "loha": {
+      "starting_lr": 6.7e-05
+    },
+    "lora": {
+      "starting_lr": 0.0005
+    }
+  },
+  "caption_priority": {
+    "schedule": [
+      [
+        0,
+        {
+          "full": 2,
+          "condensed": 1,
+          "tags": 2
+        }
+      ]
+    ]
+  },
+  "blank_preservation": {
+    "weight": 1.0,
+    "teacher": "weights"
+  },
+  "automagic3": {
+    "eps": 1e-30,
+    "min_lr": 1e-08,
+    "max_lr": 1000,
+    "beta2": 0.999,
+    "clip_threshold": 1,
+    "polarity_history": 8,
+    "fused": false
+  }
+}

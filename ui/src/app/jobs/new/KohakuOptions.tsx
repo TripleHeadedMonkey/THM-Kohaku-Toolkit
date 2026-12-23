@@ -2,6 +2,7 @@
 import { JobConfig } from '@/types';
 import { useEffect, useState } from 'react';
 import ContrastScheduleEditor from './ContrastScheduleEditor';
+import tested from '../../../../../backend/signed_subject_preset.json';
 import { groupedTarget, makeViews, groupedChoices, groupedLabels, groupedCaptionError, type CaptionView, type CaptionChoice, type GroupedCaptionViews } from './groupedCaptionConfig';
 
 type Option = { key: string; label: string; kind: 'boolean' | 'number' | 'text' | 'choice'; choices?: string[] };
@@ -162,10 +163,51 @@ export default function KohakuOptions({group, jobConfig, setJobConfig}: {
         <p className="text-xs text-gray-400">MOSS caption options can use multiple workers on supported profiles. Some combinations with resolution schedules, upscaling, regularization or text-encoder training still require 0.</p>
         <StructuredOption label="Resolution schedule" value={current.RESOLUTION_SCHEDULE} onChange={value => change('RESOLUTION_SCHEDULE', value)} />
         <StructuredOption label="Caption priority schedule" value={current.CAPTION_PRIORITY_SCHEDULE} onChange={value => change('CAPTION_PRIORITY_SCHEDULE', value)} />
+        {process.model.arch === 'moss_image:base' && <button type="button"
+          className="rounded border border-gray-500 px-3 py-1 text-sm hover:bg-gray-700"
+          onClick={() => change('CAPTION_PRIORITY_SCHEDULE', tested.caption_priority.schedule)}>
+          Apply tested Caption Priority weights (40/20/40)
+        </button>}
+        {process.model.arch === 'moss_image:base' && <label className="text-sm flex flex-col gap-1">
+          <span>Reviewed caption cuts folder (optional)</span>
+          <input className="rounded bg-gray-800 border border-gray-600 px-2 py-1"
+            value={process.kohaku_caption_cuts_folder ?? ''}
+            onChange={event => setJobConfig(event.target.value || undefined, 'config.process[0].kohaku_caption_cuts_folder')} />
+          <span className="text-xs text-gray-400">
+            Supply per-image JSON for the tested Action/Scene and Form/Mode rotation.
+            Leave blank to use the built-in caption variants. No other feature is enabled.
+          </span>
+        </label>}
         <label className="text-sm flex flex-col gap-1"><span>Caption priority trigger</span>
           <input className="rounded bg-gray-800 border border-gray-600 px-2 py-1" value={String(current.CAPTION_PRIORITY_TRIGGER ?? '')}
             onChange={event => change('CAPTION_PRIORITY_TRIGGER', event.target.value)} /></label>
       </>}
+      {group === 'training' && process.model.arch === 'moss_image:base' && <div>
+        <button type="button" className="rounded border border-gray-500 px-3 py-1 text-sm hover:bg-gray-700"
+          onClick={() => setJobConfig({
+            ...current,
+            BLANK_PRESERVE_WEIGHT: tested.blank_preservation.weight,
+            TEACHER: tested.blank_preservation.teacher,
+          }, 'config.process[0].kohaku_options')}>
+          Apply tested Blank Preservation preset
+        </button>
+        <p className="text-xs text-gray-400">Uses the selected base weights as the frozen teacher. This does not change the job's base model or enable another loss.</p>
+      </div>}
+      {group === 'training' && process.model.arch === 'moss_image:base' && <div>
+        <button type="button" className="rounded border border-gray-500 px-3 py-1 text-sm hover:bg-gray-700"
+          onClick={() => setJobConfig({
+            ...current,
+            POSITIVE_CONTRAST_ENABLED: true,
+            POSITIVE_CONTRAST: tested.positive_contrast.schedule[0][1],
+            POSITIVE_CONTRAST_SCHEDULE: tested.positive_contrast.schedule,
+            POSITIVE_CONTRAST_BLEND: tested.positive_contrast.blend,
+            POSITIVE_CONTRAST_BLEND_LEFT: tested.positive_contrast.blend_left,
+            POSITIVE_CONTRAST_BLEND_RIGHT: tested.positive_contrast.blend_right,
+          }, 'config.process[0].kohaku_options')}>
+          Apply tested Positive Contrast preset
+        </button>
+        <p className="text-xs text-gray-400">Keyframes are counted in completed updates. Unsupported optimizer or model combinations are rejected in preflight.</p>
+      </div>}
       {group === 'training' && ((process.model.arch === 'moss_image:base' && current.POSITIVE_CONTRAST_ENABLED) || current.POSITIVE_CONTRAST_SCHEDULE != null) && (
         <ContrastScheduleEditor value={current.POSITIVE_CONTRAST_SCHEDULE} strength={current.POSITIVE_CONTRAST}
           enabled={current.POSITIVE_CONTRAST_ENABLED} arch={process.model.arch}

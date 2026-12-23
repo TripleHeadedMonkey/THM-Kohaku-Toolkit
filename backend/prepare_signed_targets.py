@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 from tempfile import NamedTemporaryFile
@@ -49,14 +50,14 @@ def _atomic(path, value, *, png=False):
         name.unlink(missing_ok=True)
 
 
-def _bank(base, receipts):
+def _bank(base, receipts, coefficient=-.5):
     by_key = {row["key"]: row for row in receipts}
     rows = []
     for step, key in base["by_update"].items():
         receipt = by_key[key]
         rows.append(dict(update=int(step), stem=receipt["stem"], file=receipt["file"], sha256=receipt["sha256"],
                          caption_kind=receipt["kind"], caption_sha256=receipt["caption_sha256"]))
-    return dict(base, coefficient=-.5, targets=receipts, rows=rows)
+    return dict(base, coefficient=coefficient, targets=receipts, rows=rows)
 
 
 def render_config_digest(config):
@@ -76,8 +77,10 @@ def compatible_target_bank(previous, base, original_config_digest):
     )
 
 
-def render_bank(config, slots, plan_path, config_path, output, width, seed):
+def render_bank(config, slots, plan_path, config_path, output, width, seed, coefficient=-.5):
     from PIL import Image
+    if type(coefficient) not in (int,float) or not math.isfinite(coefficient) or not -1 <= coefficient < 0:
+        raise ValueError("Signed Loss coefficient must be at least -1 and below 0")
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(output).free < 10*2**30:
@@ -95,7 +98,7 @@ def render_bank(config, slots, plan_path, config_path, output, width, seed):
         previous=read(manifest)
         if not compatible_target_bank(previous, base, sha(config_path)):
             raise ValueError("Existing target bank belongs to a different recipe; choose a new workspace")
-        load_signed_targets(manifest,slots,source_sha256=base["source_sha256"],coefficient=-.5)
+        load_signed_targets(manifest,slots,source_sha256=base["source_sha256"],coefficient=coefficient)
         print(f"Reusing all {len(wanted)} verified signed targets.",flush=True)
         return
     provenance = hashlib.sha256(json.dumps(base,sort_keys=True).encode("utf-8")).hexdigest()
@@ -116,6 +119,10 @@ def render_bank(config, slots, plan_path, config_path, output, width, seed):
         receipts[spec["key"]]=record
 
     if len(receipts)!=len(wanted):
+        # The frozen renderer is a fresh process. Reuse the queue's registry so
+        # translated native configs can validate without inheriting their parent.
+        from engines.kohaku import register_compatibility
+        register_compatibility()
         import torch
         from kohakumoss.training import entry
         from kohakumoss.training.build.loop import PipelineImages, sample_settings
@@ -175,8 +182,8 @@ def render_bank(config, slots, plan_path, config_path, output, width, seed):
         finally:
             entry.build_model=original
 
-    _atomic(manifest,_bank(base,[receipts[x["key"]] for x in wanted]))
-    load_signed_targets(manifest,slots,source_sha256=base["source_sha256"],coefficient=-.5)
+    _atomic(manifest,_bank(base,[receipts[x["key"]] for x in wanted],coefficient))
+    load_signed_targets(manifest,slots,source_sha256=base["source_sha256"],coefficient=coefficient)
     print(f"Verified {len(wanted)} fresh targets for {len(slots)} signed updates.",flush=True)
 
 
@@ -185,11 +192,12 @@ def main():
     for name in ("config","plan","caption-bank","output"):
         p.add_argument("--"+name,required=True,type=Path)
     p.add_argument("--width",required=True,type=int)
+    p.add_argument("--coefficient",type=float,default=-.5)
     p.add_argument("--seed",required=True,type=int)
     a=p.parse_args()
     cfg,plan=read(a.config),read(a.plan)
     bank={p.stem:read(p) for p in a.caption_bank.glob("*.json")}
-    render_bank(cfg,expected_slots(bank,plan),a.plan,a.config,a.output,a.width,a.seed)
+    render_bank(cfg,expected_slots(bank,plan),a.plan,a.config,a.output,a.width,a.seed,a.coefficient)
 
 
 if __name__=="__main__":

@@ -6,6 +6,25 @@ from pathlib import Path
 from engines.native_location import native_script
 
 
+def register_compatibility():
+    """Load the same repo-owned registry plugins in each worker process."""
+    import skins.caption_fallback  # Register the optional skin-specific caption template.
+    import skins.aitk_image_manifest  # Register the AI Toolkit JSON source.
+    import skins.caption_source  # Register explicit sidecar extensions.
+    import skins.flip_source  # Register AI Toolkit-style folder flip variants.
+    import skins.priority_fallback_source  # Register pre-planning structured caption fallback.
+    import skins.paired_caption_source  # Register paired instruction extensions.
+    import skins.aitk_moss_control_folder  # Register official AITK MOSS control-folder inputs.
+    import skins.aitk_adam  # Register the classic coupled-decay variants.
+    import skins.aitk_prodigy  # Register forwarding for Prodigy configuration.
+    import skins.aitk_extra_optimizers  # Register other installed stock optimizers.
+    import skins.aitk_pseudo_huber  # Register the compatible AI Toolkit loss.
+    import skins.lr_schedules  # Register skin-specific schedules with Kohaku's scheduler.
+    import skins.timesteps  # Register additional timestep sampling modes.
+    import skins.aitk_stock_weighting  # Register the explicit stock timestep curves.
+    import skins.dataset_resolutions  # Register per-dataset resolution planning.
+
+
 class KohakuMossEngine:
     id = 'kohaku_moss'
 
@@ -22,21 +41,7 @@ class KohakuMossEngine:
                 'execution': False}
 
     def validate(self, settings):
-        import skins.caption_fallback  # Register the optional skin-specific caption template.
-        import skins.aitk_image_manifest  # Register the AI Toolkit JSON source.
-        import skins.caption_source  # Register explicit sidecar extensions.
-        import skins.flip_source  # Register AI Toolkit-style folder flip variants.
-        import skins.priority_fallback_source  # Register pre-planning structured caption fallback.
-        import skins.paired_caption_source  # Register paired instruction extensions.
-        import skins.aitk_moss_control_folder  # Register official AITK MOSS control-folder inputs.
-        import skins.aitk_adam  # Register the classic coupled-decay variants.
-        import skins.aitk_prodigy  # Register forwarding for Prodigy configuration.
-        import skins.aitk_extra_optimizers  # Register other installed stock optimizers.
-        import skins.aitk_pseudo_huber  # Register the compatible AI Toolkit loss.
-        import skins.lr_schedules  # Register skin-specific schedules with Kohaku's scheduler.
-        import skins.timesteps  # Register additional timestep sampling modes.
-        import skins.aitk_stock_weighting  # Register the explicit stock timestep curves.
-        import skins.dataset_resolutions  # Register per-dataset resolution planning.
+        register_compatibility()
         from kohakumoss.training.knobs import KNOWN, check
         if not isinstance(settings, dict):
             return {'ok': False, 'errors': ['Settings must be a JSON object']}
@@ -95,6 +100,9 @@ class KohakuMossEngine:
         raw_settings = request.get('settings') or {}
         try:
             require_native(raw_settings)
+            if compat.get('reviewed_caption_cuts'):
+                from caption_cuts import load
+                load(compat['reviewed_caption_cuts'])
             if compat.get('subject_boost'):
                 from engines.accelerator_location import visible_worker_device
                 from subject_boost_job import eligible_images, host_models
@@ -209,12 +217,20 @@ class KohakuMossEngine:
             if stop or requeue:
                 if arc_smoke or not settings.get('RESUME'):
                     raise RequestedStop(None)
+        cuts, cut_hook = None, nullcontext()
+        if compat.get('reviewed_caption_cuts'):
+            from caption_cuts import fingerprint, load, use_cuts
+            cuts = load(compat['reviewed_caption_cuts'])
+            compat = compat | {'reviewed_caption_cuts_digest': fingerprint(cuts)}
+            if not compat.get('scheduled_updates'):
+                cut_hook = use_cuts(cuts)
         if arc_smoke:
             from engines.progress_hook import progress_hook
             hooks = progress_hook(entry, self.progress_store, resumable=False)
         else:
             hooks = runtime_compatibility(entry, self.progress_store, settings, compat)
         region_hook = nullcontext()
+        mask_manifest = None
         if compat.get('subject_boost'):
             from subject_boost_job import prepare
             from subject_boost_runtime import load_subject_boost_manifest, subject_boost_context
@@ -225,9 +241,17 @@ class KohakuMossEngine:
                 if not any(masks.values()):
                     raise ValueError('Subject Boost was requested but no named region passed the mask review. '
                                      'Review the masks before retrying; ordinary training was not started.')
-                region_hook = subject_boost_context(mask_manifest, policy['dataset'], strength=policy['strength'])
+                if not compat.get('scheduled_updates'):
+                    region_hook = subject_boost_context(mask_manifest, policy['dataset'], strength=policy['strength'])
         try:
-            with (arc_full_runtime(settings, audit_smoke=arc_smoke) if arc_full else nullcontext()), hooks, region_hook:
-                entry.run(g)
+            with (arc_full_runtime(settings, audit_smoke=arc_smoke) if arc_full else nullcontext()), hooks, region_hook, cut_hook:
+                if compat.get('scheduled_updates'):
+                    if kind != 'cuda':
+                        raise ValueError('Scheduled updates are verified on one CUDA GPU.')
+                    from scheduled_job import run_job
+                    run_job(g, compat['scheduled_updates'], self.progress_store,
+                            region=compat.get('subject_boost'), mask_manifest=mask_manifest, reviewed_cuts=cuts)
+                else:
+                    entry.run(g)
         except JobStopped as exc:
             raise RequestedStop(exc.checkpoint) from exc

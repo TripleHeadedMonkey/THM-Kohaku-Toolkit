@@ -15,6 +15,8 @@ Use `python -B kohaku_workflows.py guide` for a text menu with numbered choices,
 | Caption Five Views | [kohaku-caption-five-views](.agents/skills/kohaku-caption-five-views/SKILL.md) |
 | Grouped Caption Views | [kohaku-grouped-caption-views](.agents/skills/kohaku-grouped-caption-views/SKILL.md) |
 | Subject Boost | [kohaku-subject-boost](.agents/skills/kohaku-subject-boost/SKILL.md) |
+| Signed Loss | [kohaku-signed-loss](.agents/skills/kohaku-signed-loss/SKILL.md) |
+| Name-only | [kohaku-name-only](.agents/skills/kohaku-name-only/SKILL.md) |
 | Face Boost | [kohaku-face-boost](.agents/skills/kohaku-face-boost/SKILL.md) |
 | Ai Element Boost | [kohaku-ai-element-boost](.agents/skills/kohaku-ai-element-boost/SKILL.md) |
 | Subject Balance | [kohaku-subject-balance](.agents/skills/kohaku-subject-balance/SKILL.md) |
@@ -22,3 +24,12 @@ Use `python -B kohaku_workflows.py guide` for a text menu with numbered choices,
 | Checkpoint Resume | [kohaku-checkpoint-resume](.agents/skills/kohaku-checkpoint-resume/SKILL.md) |
 | Training Attention | [kohaku-training-attention](.agents/skills/kohaku-training-attention/SKILL.md) |
 | Matched Benchmark | [kohaku-matched-benchmark](.agents/skills/kohaku-matched-benchmark/SKILL.md) |
+
+## Feature modularity
+
+Keep each training feature independently usable whenever its algorithm allows it.
+Each feature owns its settings, validation, and opt-in preset. Applying one preset
+must not enable another feature or overwrite unrelated job settings. Presets may be
+composed to reproduce a tested combination; validate combinations without inventing
+dependencies. In particular, Signed Loss has no mask dependency. Subject Boost is
+the separate optional owner of regional masks and named-subject weighting.

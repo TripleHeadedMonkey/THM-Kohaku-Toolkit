@@ -28,7 +28,8 @@ def job_policy(datasets, draft, *, base, external_masks=False):
         return None
     if len(flagged)!=1 or len(datasets)!=1 or not base:
         raise ValueError("Subject Boost preview requires one ordinary MOSS Base training folder.")
-    if (draft.get("ALGO")!="lora" or draft.get("BATCH_SIZE",1)!=1 or draft.get("GRAD_ACC",1)!=1 or
+    from subject_boost_runtime import supports_adapter
+    if (not supports_adapter(draft) or draft.get("BATCH_SIZE",1)!=1 or draft.get("GRAD_ACC",1)!=1 or
         draft.get("LOSS","mse")!="mse" or draft.get("NUM_WORKERS",0)!=0 or draft.get("TEXT_CACHE")=="offline" or
         draft.get("COMPILE") not in (None,False,"off") or draft.get("GRAD_OFFLOAD") or (draft.get("OPTIMIZER_KWARGS") or {}).get("fused") or
         (draft.get("OPTIMIZER_KWARGS") or {}).get("in_backward") or
@@ -36,7 +37,7 @@ def job_policy(datasets, draft, *, base, external_masks=False):
         any(draft.get(k) for k in ("MASKED_TRAINING","ELEMENT_BOOST","GROUPED_CAPTION_VIEWS",
              "RESOLUTION_SCHEDULE","KANDINSKY_UPSCALE","TRAIN_QWEN_TEXT","TRAIN_TEXT_REFINER","FUSED_STEP",
              "ENCODE_DEVICES","EDIT_TRAINING","STREAM_LOSS","CONCENTRATION_LOSS"))):
-        raise ValueError("Subject Boost preview requires Base LoRA, MSE, batch and accumulation one, frozen "
+        raise ValueError("Subject Boost preview requires Base LoRA or nonfused Automagic3 LoHa, MSE, batch and accumulation one, frozen "
                          "online text, zero loader workers, and no other mask source, grouped views or fused updates.")
     src=(draft.get("DATASETS") or [{}])[0]
     if src.get("source") != "folder" or not src.get("path"):

@@ -18,9 +18,9 @@ def input_identity(cfg, bank, plan, dataset, plan_path, masks, targets):
     stems = {row["stem"] for row in plan}
     assets = {p.name: digest(p) for p in sorted(dataset.iterdir())
               if p.is_file() and (p.name[:-9] if p.name.endswith(".name.txt") else p.stem) in stems}
-    payload = dict(config=settings, captions={k: bank[k] for k in sorted(stems)},
+    payload = dict(config=settings, captions={k: bank[k] for k in sorted(stems) if k in bank},
                    assets=assets, weights=digest(cfg["WEIGHTS"]), plan=digest(plan_path),
-                   masks=digest(masks), targets=digest(targets))
+                   masks=digest(masks) if masks is not None else None, targets=digest(targets) if targets is not None else None)
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"),
                                     allow_nan=False).encode("utf-8")).hexdigest()
 

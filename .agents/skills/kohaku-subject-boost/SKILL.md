@@ -13,6 +13,9 @@ Use [Subject Boost](../../../docs/SUBJECT_BOOST.md) for automatic whole-subject 
 4. Validate with the identity and mask tests and a matched render against no boost. If the local mask models aren't configured, report the missing dependency instead of mapping the request onto a different training option.
 
 
-## Signed local recipe
+## Separate opt-in controls
 
-If the user explicitly requests the signed recipe, see [the signed Subject Boost CLI](../../../docs/SIGNED_SUBJECT_BOOST.md). Generate the ordered plan with the linked local planner, then use the same validation whether a local model or a desktop agent helps prepare the captions. Do not promise graphical queue support or claim better mask quality than a measured acceptance run. Preparation or approval of a plan alone does not authorize sending images to a hosted model.
+[Signed Loss](../kohaku-signed-loss/SKILL.md) does not need a region mask.
+[Name-only](../kohaku-name-only/SKILL.md) changes some whole-image captions rather
+than weighting a region. Enable either only when requested; applying the tested
+Subject Boost preset does not enable either feature.

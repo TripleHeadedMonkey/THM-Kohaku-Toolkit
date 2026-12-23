@@ -28,7 +28,7 @@ class WorkflowMenu(unittest.TestCase):
     def test_agent_discovers_and_plans_without_claiming_timing(self):
         listed = json.loads(self.run_cli('--format', 'json', 'list', check=True).stdout)
         self.assertEqual(listed['schema'], 'kohaku.workflow-options.v1')
-        self.assertEqual(len(listed['workflows']), 12)
+        self.assertEqual(len(listed['workflows']), 14)
         candidate = json.loads(self.run_cli('--format', 'json', 'plan', 'face-boost', 'face-description', check=True).stdout)
         self.assertEqual(candidate['selected']['status'], 'planned')
         self.assertIn('Not runnable', candidate['next'])

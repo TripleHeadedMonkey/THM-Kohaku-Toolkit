@@ -56,6 +56,9 @@ def launch(db_path, job_id, engine_factory=None, inspector=inspect_job):
         store.update(step=step,status='error',info=f'{exc}.{remaining}',speed='')
         return False
     except RequestedStop as exc:
+        if exc.checkpoint is None and not step and plan.get('compat', {}).get('scheduled_updates'):
+            store.update(step=0, status='stopped', info='Stopped before scheduled training started', speed='')
+            return True
         if exc.checkpoint is None and plan.get('compat', {}).get('arc_xpu_full'):
             store.update(step=0, status='stopped', info='Intel Full Model stopped; no new checkpoint was saved', speed='')
             return True

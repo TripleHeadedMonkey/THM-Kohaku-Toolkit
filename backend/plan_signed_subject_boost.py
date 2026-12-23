@@ -40,8 +40,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in ("config", "caption-bank", "output"):
         p.add_argument("--"+key, required=True, type=Path)
-    p.add_argument("--name-only", required=True, type=int, help="Number of name-only updates")
-    p.add_argument("--signed", required=True, type=int, help="Number of signed-loss updates")
+    p.add_argument("--name-only", default=0, type=int, help="Number of name-only updates")
+    p.add_argument("--signed", default=0, type=int, help="Number of signed-loss updates")
     p.add_argument("--overlap", default=0, type=int, help="Signed updates that are also name-only")
     p.add_argument("--seed", default=0, type=int)
     a = p.parse_args()
@@ -52,8 +52,8 @@ def main():
     cfg = read(a.config)
     dataset = Path(cfg["DATASETS"][0]["path"]).resolve(strict=True)
     validate_subject_boost_config(cfg, dataset)
-    if cfg.get("RESUME") or cfg.get("INIT_FROM") or not 0 < a.signed <= cfg["STEPS"]:
-        p.error("Generate a plan for a fresh run with at least one signed update")
+    if cfg.get("RESUME") or cfg.get("INIT_FROM") or not 0 <= a.signed <= cfg["STEPS"] or not (a.signed or a.name_only):
+        p.error("Generate a plan for a fresh run with at least one name-only or signed update")
     bank = {q.stem: read(q) for q in a.caption_bank.glob("*.json")}
     slots = build_slots(train_order(check(cfg.copy()), cfg["STEPS"]), bank, names=a.name_only,
                         signed=a.signed, overlap=a.overlap, seed=a.seed)

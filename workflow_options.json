@@ -490,5 +490,81 @@
         "prompt": "How much time or how many examples, and what counts as an improvement?"
       }
     ]
+  },
+  "signed-loss": {
+    "label": "Signed Loss",
+    "prompt": "Should selected updates include a negative loss term from the frozen base?",
+    "options": [
+      {
+        "id": "preset",
+        "label": "Use the tested Signed Loss settings",
+        "effect": "Set -0.5 on 10% of updates and prepare frozen targets only for the signed slots.",
+        "time": "Rendering targets is slower on the first run; verified targets can be reused.",
+        "tradeoff": "Changes the selected loss without turning on masks, Name-only, or contrast.",
+        "needs": "Supported local MOSS Base LoRA or deferred Automagic3 LoHa and the frozen model assets.",
+        "status": "experimental"
+      },
+      {
+        "id": "off",
+        "label": "Leave Signed Loss off",
+        "effect": "Retain the job’s existing training behavior.",
+        "time": "No added preparation or loss for this feature.",
+        "tradeoff": "Leaves the optional feature unused.",
+        "needs": "",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": "preset",
+      "reason": "Use the verified negative weight and fraction when Signed Loss was requested."
+    },
+    "questions": [
+      {
+        "label": "Schedule",
+        "prompt": "Keep -0.5 on 10% of updates, or change the coefficient or fraction?"
+      },
+      {
+        "label": "Target sampler",
+        "prompt": "Keep the independent tested target sampler settings?"
+      }
+    ]
+  },
+  "name-only": {
+    "label": "Name-only",
+    "prompt": "Should some whole-image updates use just a reviewed subject name?",
+    "options": [
+      {
+        "id": "preset",
+        "label": "Use the tested Name-only fraction",
+        "effect": "Use a verified standalone name on about 9.3% of updates and preserve regular captions elsewhere.",
+        "time": "No target rendering or mask preparation for this option alone.",
+        "tradeoff": "Teaches the name without the scene text on selected updates; skips the regional term for those updates.",
+        "needs": "Matching .name.txt sidecars with exactly one reviewed /@name/ tag.",
+        "status": "experimental"
+      },
+      {
+        "id": "off",
+        "label": "Leave Name-only off",
+        "effect": "Retain the job’s existing training behavior.",
+        "time": "No added preparation or loss for this feature.",
+        "tradeoff": "Leaves the optional feature unused.",
+        "needs": "",
+        "status": "shipped"
+      }
+    ],
+    "simple": {
+      "choice": "preset",
+      "reason": "Use the verified fraction when Name-only was requested."
+    },
+    "questions": [
+      {
+        "label": "Verified names",
+        "prompt": "Which matching standalone subject-name sidecars are reviewed?"
+      },
+      {
+        "label": "Overlap",
+        "prompt": "If Signed Loss is also selected, what fraction of its updates should overlap with Name-only?"
+      }
+    ]
   }
 }

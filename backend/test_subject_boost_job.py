@@ -32,7 +32,7 @@ class SubjectBoostTests(TestCase):
             models[k]=str(p)
         self.models.write_text(json.dumps(models),encoding='utf8')
         self.env={'KOHAKU_SUBJECT_BOOST_MODELS':str(self.models)}
-    def job(self,**dataset):
+    def job(self,process_options=None,**dataset):
         process={'model':{'arch':'moss_image','name_or_path':'model'},
                  'training_folder':str(self.root/'runs'),
                  'network':{'type':'lora','linear':16,'linear_alpha':16},
@@ -42,6 +42,7 @@ class SubjectBoostTests(TestCase):
                  'save':{'save_every':1,'dtype':'bf16','max_step_saves_to_keep':1},
                  'sample':{'sample_every':0,'samples':[]},
                  'datasets':[{'folder_path':str(self.img),'resolution':[512],'caption_ext':'txt',**dataset}]}
+        process.update(process_options or {})
         return inspect_job({'config':{'name':'subject_boost_fixture','process':[process]}})
     def test_only_opt_in_and_reject_conflict(self):
         self.assertNotIn('subject_boost',self.job()['compat'])
@@ -54,6 +55,38 @@ class SubjectBoostTests(TestCase):
         self.assertTrue(any('Subject Boost' in e for e in bad['errors']))
         bad=self.job(kohaku_subject_boost=True,kohaku_subject_boost_strength=True)
         self.assertTrue(any('strength' in e for e in bad['errors']))
+    def test_job_screen_features_translate_without_enabling_other_features(self):
+        signed = {"enabled": True, "coefficient": -.25}
+        name_only = {"enabled": True}
+        cases = (
+            ({"kohaku_signed_loss": signed}, {"signed_loss"}),
+            ({"kohaku_name_only": name_only}, {"name_only"}),
+            ({"kohaku_signed_loss": signed, "kohaku_name_only": name_only}, {"signed_loss", "name_only"}),
+        )
+        for options, expected in cases:
+            with self.subTest(options=options):
+                result = self.job(options)
+                self.assertTrue(result["ready"], result["errors"])
+                self.assertEqual(set(result["compat"]["scheduled_updates"]), expected)
+                self.assertNotIn("subject_boost", result["compat"])
+                self.assertFalse(result["draft"].get("CAPTION_PRIORITY_SCHEDULE"))
+        self.assertNotIn("scheduled_updates", self.job()["compat"])
+
+    def test_job_policy_and_runtime_agree_on_tested_loha_profile(self):
+        from subject_boost_runtime import validate_subject_boost_config
+
+        rows = [{"kohaku_subject_boost": True, "caption_ext": "txt"}]
+        settings = {"ALGO": "loha", "OPTIMIZER": "automagic3", "OPTIMIZER_KWARGS": {"fused": False},
+                    "DATASETS": [{"source": "folder", "path": str(self.img)}]}
+        self.assertEqual(mod.job_policy(rows, settings, base=True)["strength"], .25)
+        validate_subject_boost_config(settings, self.img)
+        for kwargs in ({}, {"fused": True}, {"fused": False, "in_backward": True}):
+            unsupported = settings | {"OPTIMIZER_KWARGS": kwargs}
+            with self.assertRaisesRegex(ValueError, "Subject Boost"):
+                mod.job_policy(rows, unsupported, base=True)
+            with self.assertRaisesRegex(ValueError, "Subject Boost"):
+                validate_subject_boost_config(unsupported, self.img)
+
     def test_missing_prerequisite_is_actionable(self):
         (self.root/'editor_vae').unlink()
         self.assertRaisesRegex(ValueError,'editor_vae',mod.host_models,env=self.env)
