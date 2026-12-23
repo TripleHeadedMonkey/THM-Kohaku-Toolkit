@@ -45,6 +45,7 @@ I wanted a place to try ideas without starting over every time: change how a cap
 | Set up previews or change attention backends | [Checkpoint previews](docs/CHECKPOINT_PREVIEWS.md) · [Training attention](docs/TRAINING_ATTENTION.md) |
 | Compare performance or run tests | [Benchmarks](docs/BENCHMARKS.md) · [Testing](docs/TESTING.md) |
 | Extend the Toolkit | [Architecture and extension guide](docs/EXTENDING.md) · [Release checklist](RELEASE_CHECKLIST.md) |
+| [Local optimizer and scheduler extensions](docs/CUSTOM_COMPONENTS.md) | Adapt existing algorithms into drop-in components. |
 
 Face-description training and Subject Balance are separate experiments. See the [skills index](AGENTS.md) for their status.
 

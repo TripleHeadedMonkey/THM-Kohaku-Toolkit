@@ -1,0 +1,23 @@
+{
+  "api": 1,
+  "name": "custom_linear",
+  "kind": "scheduler",
+  "label": "Linear schedule adapter",
+  "description": "Demonstration wrapper around the existing Toolkit linear scheduler.",
+  "fields": {
+    "start_factor": {
+      "type": "number",
+      "label": "Starting factor",
+      "default": 0.3333333333333333,
+      "min": 0,
+      "max": 1
+    },
+    "end_factor": {
+      "type": "number",
+      "label": "Ending factor",
+      "default": 1,
+      "min": 0,
+      "max": 2
+    }
+  }
+}

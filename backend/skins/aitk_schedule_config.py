@@ -2,6 +2,8 @@
 
 import json
 import math
+from custom_components import is_custom, custom_settings
+from skins.aitk_errors import UnsupportedSettings
 from pathlib import Path
 from types import MappingProxyType
 
@@ -19,6 +21,12 @@ def schedule_settings(train, lr_value, problems):
     schedule_options = {}
     if not isinstance(scheduler_params, dict):
         problems.append('lr_scheduler_params must be an object')
+    elif is_custom(scheduler):
+        try:
+            schedule_options=custom_settings("scheduler",scheduler,scheduler_params)
+            schedule_mode=scheduler
+        except UnsupportedSettings as exc:
+            problems.append(str(exc))
     elif scheduler == 'constant':
         factor = scheduler_params.get('factor', _DEFAULTS['constant_factor'])
         duration = scheduler_params.get('total_iters', train.get('steps'))

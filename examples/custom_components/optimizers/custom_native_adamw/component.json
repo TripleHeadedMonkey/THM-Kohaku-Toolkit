@@ -1,0 +1,15 @@
+{
+  "api": 1,
+  "name": "custom_native_adamw",
+  "kind": "optimizer",
+  "label": "Native AdamW adapter",
+  "description": "Demonstration wrapper around Kohaku's existing AdamW builder; no algorithm duplication.",
+  "state_bytes": 8,
+  "fields": {
+    "amsgrad": {
+      "type": "boolean",
+      "label": "AMSGrad",
+      "default": false
+    }
+  }
+}

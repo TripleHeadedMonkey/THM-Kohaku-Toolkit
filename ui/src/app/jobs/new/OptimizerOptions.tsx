@@ -1,5 +1,6 @@
 import { Checkbox, FormGroup, NumberInput, SelectInput } from '@/components/formInputs';
 import type { JobConfig } from '@/types';
+import { CustomComponentFields, isCustomComponent, useCustomComponents } from './CustomComponentOptions';
 
 type Props = {
   process: JobConfig['config']['process'][number];
@@ -11,6 +12,7 @@ export default function OptimizerOptions({ process: mossProcess, setJobConfig, i
   officialMossEdit: boolean;
 }) {
   const optim = mossProcess.train.optimizer_params;
+  const custom = useCustomComponents("optimizer", mossProcess.train.optimizer);
   return (
     <>
       <SelectInput
@@ -18,6 +20,19 @@ export default function OptimizerOptions({ process: mossProcess, setJobConfig, i
         value={mossProcess.train.optimizer}
         onChange={value => {
           const train = mossProcess.train;
+          if (isCustomComponent(value) || isCustomComponent(train.optimizer)) {
+            if (value === train.optimizer) return;
+            const { weight_decay, eps, betas } = optim;
+            setJobConfig({ ...train, optimizer: value, optimizer_params: {
+              ...(weight_decay !== undefined ? { weight_decay } : {}),
+              ...(eps !== undefined ? { eps } : {}),
+              ...(value !== 'automagic3' && betas ? { betas } : {}),
+              ...(value === 'adamconvrot' ? { qtype: 'convrot8' } : {}),
+              ...(value === 'automagicexperiment' ? { fused: false, polarity_history: 4, betas: [0, 0.999] } : {}),
+              ...(custom.components.find(c => c.name === value) ? { component_sha256: custom.components.find(c => c.name === value)?.sha256 } : {}),
+            } }, 'config.process[0].train');
+            return;
+          }
           const scopedAdaptives = ['automagic', 'automagic2', 'automagicexperiment'];
           if (value === train.optimizer && (value === 'adamconvrot' || scopedAdaptives.includes(value))) return;
           if (scopedAdaptives.includes(value) || scopedAdaptives.includes(train.optimizer)) {
@@ -68,8 +83,11 @@ export default function OptimizerOptions({ process: mossProcess, setJobConfig, i
           { value: 'adamw', label: 'AdamW' },
           { value: 'prodigy', label: 'Prodigy' },
           { value: 'automagic3', label: 'Automagic3' },
+          ...custom.options,
         ]}
       />
+      <CustomComponentFields component={custom.component} selected={mossProcess.train.optimizer} errors={custom.errors} refresh={custom.refresh}
+        values={optim as Record<string, unknown>} onChange={(name,value) => setJobConfig(value, "config.process[0].train.optimizer_params."+name)} />
       <NumberInput
         label="Learning Rate"
         className="pt-2"

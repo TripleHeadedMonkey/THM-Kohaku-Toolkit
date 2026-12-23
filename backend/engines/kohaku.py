@@ -51,6 +51,8 @@ class KohakuMossEngine:
         bad = sorted(set(settings) - KNOWN)
         if bad: return {'ok': False, 'errors': ['Unknown Kohaku settings: ' + ', '.join(bad)]}
         try:
+            from custom_component_runtime import register_selected
+            register_selected(settings)
             g = runpy.run_path(str(native_script('train/moss.py')), run_name='kohaku_toolkit_validation')
             g.update(settings)
             check(g)

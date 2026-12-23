@@ -20,3 +20,9 @@ kohaku_host_settings.json
 /toolkit-local-runtime.*.json
 /ui/prisma/.toolkit-xpu.prisma
 /output-xpu/
+
+# Locally installed executable training components
+/custom_components/optimizers/*
+!/custom_components/optimizers/README.md
+/custom_components/schedulers/*
+!/custom_components/schedulers/README.md

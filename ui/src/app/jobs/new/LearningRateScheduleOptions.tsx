@@ -1,5 +1,6 @@
 import { NumberInput, SelectInput } from '@/components/formInputs';
 import type { JobConfig } from '@/types';
+import { CustomComponentFields, useCustomComponents } from './CustomComponentOptions';
 import defaults from '../../../../../backend/aitk_schedule_defaults.json';
 
 type Props = {
@@ -9,14 +10,18 @@ type Props = {
 
 export default function LearningRateScheduleOptions({ train, setJobConfig }: Props) {
   const lrParams = train.lr_scheduler_params;
+  const custom = useCustomComponents("scheduler", train.lr_scheduler);
   const restartStepsField = lrParams?.total_iters == null ? 'T_0' : 'total_iters';
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
       <SelectInput label="Learning Rate Schedule" value={train.lr_scheduler ?? defaults.mode}
         onChange={value => {
           setJobConfig(value, 'config.process[0].train.lr_scheduler');
-          setJobConfig(value === 'step' ? {step_size:1} : {}, 'config.process[0].train.lr_scheduler_params');
-        }} options={[{value:'constant',label:'Constant'}, {value:'constant_with_warmup',label:'Constant with warmup'}, {value:'cosine',label:'Cosine'}, {value:'cosine_with_restarts',label:'Cosine with restarts'}, {value:'linear',label:'Linear'}, {value:'step',label:'Step'}]} />
+          const selected=custom.components.find(c => c.name===value);
+          setJobConfig(value === 'step' ? {step_size:1} : selected ? {component_sha256:selected.sha256} : {}, 'config.process[0].train.lr_scheduler_params');
+        }} options={[{value:'constant',label:'Constant'}, {value:'constant_with_warmup',label:'Constant with warmup'}, {value:'cosine',label:'Cosine'}, {value:'cosine_with_restarts',label:'Cosine with restarts'}, {value:'linear',label:'Linear'}, {value:'step',label:'Step'}, ...custom.options]} />
+      <CustomComponentFields component={custom.component} selected={train.lr_scheduler} errors={custom.errors} refresh={custom.refresh}
+        values={(lrParams ?? {}) as Record<string, unknown>} onChange={(name,value) => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.'+name)} />
       {train.lr_scheduler === 'constant' && <>
         <NumberInput label="Initial learning rate factor" min={0.000001} max={1} value={lrParams?.factor ?? defaults.constant_factor}
           onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.factor')} />

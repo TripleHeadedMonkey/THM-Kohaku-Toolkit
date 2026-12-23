@@ -3,6 +3,7 @@
 import math
 
 from skins.aitk_errors import UnsupportedSettings
+from custom_components import is_custom, custom_settings
 
 
 OPT_FIELDS = {'weight_decay', 'min_lr', 'max_lr', 'beta2', 'clip_threshold',
@@ -20,6 +21,10 @@ def optimizer_inputs(train):
         if optimizer=='dadaptation': optimizer='dadaptationadam'
     if not isinstance(opt,dict):
         raise UnsupportedSettings('optimizer_params must be an object')
+    if is_custom(optimizer):
+        shared={"weight_decay","betas","eps"}
+        kwargs=custom_settings("optimizer",optimizer,{k:v for k,v in opt.items() if k not in shared})
+        return optimizer, opt, kwargs
     # The stock custom Adam8 implementation defaults to decoupled decay
     # under both legacy names. Reuse Kohaku's proven 8-bit implementations.
     if optimizer in ('adam8','adamw8'):
@@ -80,7 +85,7 @@ def optimizer_problems(optimizer, opt, problems):
         threshold=opt.get('min_8bit_size',4096)
         if type(threshold) is not int or threshold<1:
             problems.append('8-bit Adam requires a positive minimum tensor size')
-    if optimizer not in ('automagic3','adam','adam8bit','adamw','adamw8bit','prodigy',*EXTRA_OPTIMIZERS):
+    if not is_custom(optimizer) and optimizer not in ('automagic3','adam','adam8bit','adamw','adamw8bit','prodigy',*EXTRA_OPTIMIZERS):
         problems.append('Optimizer is not mapped')
 
 
@@ -106,7 +111,7 @@ def optimizer_settings(optimizer, opt, extra_kwargs, eps_value):
         kwargs={k:opt[k] for k in ('amsgrad',) if k in opt}
     if optimizer in ('adam8bit','adamw8bit'):
         kwargs={k:opt[k] for k in ('min_8bit_size',) if k in opt}
-    if optimizer in EXTRA_OPTIMIZERS and optimizer!='prodigy8bit':
+    if is_custom(optimizer) or (optimizer in EXTRA_OPTIMIZERS and optimizer!='prodigy8bit'):
         kwargs=extra_kwargs
     default_beta=[0.,.999] if optimizer=='automagicexperiment' else [.9,.99] if optimizer in ('lion','lion8bit') else [.9,.999,.9999] if optimizer=='ademamix8bit' else [.9,.999]
     beta = opt.get('betas', default_beta)

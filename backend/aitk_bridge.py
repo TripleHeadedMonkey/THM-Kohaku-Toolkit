@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 from skins.timestep_config import TIMESTEP_FIELDS, timestep_settings
 from skins.aitk_errors import UnsupportedSettings
+from custom_components import is_custom
 from skins.aitk_validation_profile import (
     validation_profile,
 )
@@ -482,7 +483,7 @@ def inspect_job(job):
         if (draft.get('ALGO') not in ('lora', 'loha', 'lokr', 'full') or type(dim) is not int or dim < 1
                 or type(alpha) not in (int, float) or not math.isfinite(alpha) or alpha <= 0):
             errors.append('Choose LoRA, LoHa, LoKr, or the verified Full Model profile')
-        if train and draft.get('OPTIMIZER') not in ('prodigy','automagic3','adam','adam8bit','adamw','adamw8bit',*EXTRA_OPTIMIZERS):
+        if train and not is_custom(draft.get('OPTIMIZER')) and draft.get('OPTIMIZER') not in ('prodigy','automagic3','adam','adam8bit','adamw','adamw8bit',*EXTRA_OPTIMIZERS):
             errors.append('This MOSS optimizer is not mapped')
         if train and draft.get('PRECISION') == 'fp16':
             if (draft.get('FP16_FIX') != 'fp32_residual' or draft.get('BASE_PRECISION') != 'int8' or
@@ -579,6 +580,20 @@ def inspect_job(job):
             alternate_resume=bool(resume_controls or resume_rate is not None or init_lora),
             trigger=trigger, priority_dataset_triggers=priority_dataset_triggers,
         )
+        custom_opt=is_custom(draft.get('OPTIMIZER'))
+        custom_schedule=is_custom((draft.get('SCHEDULE') or {}).get('mode'))
+        if custom_opt or custom_schedule:
+            # v1 exposes ordinary native non-fused adapters; other runtime
+            # profiles must be deliberately verified, not silently rewritten.
+            if (arch not in ('moss_image','moss_image:base') or edit_mode or full_profile
+                    or draft.get('PRECISION')!='bf16' or draft.get('TRAIN_QWEN_TEXT')
+                    or draft.get('FUSED_STEP') or (raw_train.get('optimizer_params') or {}).get('fused')
+                    or draft.get('OPTIM_STATE') not in (None,'gpu') or raw_train.get('loss_type','mse')!='mse'
+                    or any(draft.get(k) for k in ('MASKED_TRAINING','ELEMENT_BOOST','DOP_ENABLED',
+                         'SDA_ENABLED','BLANK_PRESERVE_WEIGHT','DISTILL_WEIGHT','POSITIVE_CONTRAST_ENABLED'))
+                    or training_features.get('scheduled_updates') or training_features.get('subject_boost')):
+                errors.append('Custom optimizer/scheduler v1 requires ordinary BF16 Base adapter training without additional objectives or in-backward updates')
+            exact_resume=True
         exact_resume = exact_resume or feature_exact_resume
         errors.extend(feature_errors)
         return {'draft': draft, 'compat': {**training_features, 'preserve_dropped_trigger': trigger if preserve_active else '', 'adapter_export_dtype':save_dtype,
