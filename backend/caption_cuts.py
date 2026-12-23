@@ -79,3 +79,73 @@ def use_cuts(bank):
         yield
     finally:
         MossDataset.materialize = original
+
+
+@contextmanager
+def packed_prefill(entry, bank):
+    """Prefill exact frozen text for finite reviewed caption cuts, before gradient allocation.
+
+    Main captions use the native cached dtype; auxiliary captions retain exactly the
+    original FrozenDopEncoder output dtype, then the native cap_text operation.
+    Preview embeddings were computed by build_model; latent caching stays online.
+    Unknown text fails closed rather than reloading the encoder or substituting a caption.
+    """
+    import gc
+    import torch
+    from kohakumoss_common.log import get_logger
+    from kohakumoss_data.dataset import MossDataset
+    from skins.text_prefill_unload import prefill
+    old_prewarm, old_inputs, old_ahead = entry._prewarm, entry._inputs, entry.build_ahead
+    log = get_logger(__name__)
+    cached = {}
+    def lookup(prompts, limits=None):
+        if limits is not None and any(limits):
+            raise ValueError("Packed caption cache received unexpected encoder limits")
+        missing = [p for p in prompts if p not in cached]
+        if missing:
+            raise ValueError(f"Packed caption cache missing {len(missing)} reviewed prompt(s)")
+        return [cached[p] for p in prompts]
+    def prewarm(k, built, prec, device, dataset, device_use):
+        warm = old_prewarm(k, built, prec, device, dataset, device_use)
+        if (k.get('TRAIN_QWEN_TEXT') or k.get('TRAIN_TEXT_REFINER') or k.get('TEXT_CACHE') != 'online'
+                or k.get('TEXT_DROP') or k.get('NUM_WORKERS') != 0 or k.get('VALIDATE_EVERY',0)
+                or k.get('EDIT_TRAINING') or built.text_encoder is None):
+            raise ValueError('Packed reviewed-caption prefill requires deterministic frozen online captions and zero workers.')
+        if k.get('SAMPLE_EVERY', 0) and (built.sample_embeds is None or len(built.sample_embeds) != len(k['SAMPLE_PROMPTS']) + 1):
+            raise ValueError('Preview prompts must be encoded before releasing the frozen encoder.')
+        encoder=built.text_encoder
+        entry.attach_text_prewarm(k,built,dataset)
+        written,hits=prefill(dataset, encoder, chunk=1)
+        prompts=sorted({''} | {r[key].strip() for r in bank.values() for key in ('action_pose','scene','form_texture','mode')})
+        with torch.no_grad():
+            for prompt in prompts:
+                values=encoder.encode([prompt]); assert len(values)==1
+                value=values[0].detach().to('cpu'); assert torch.isfinite(value).all()
+                cached[prompt]=value
+        # The native single-item FrozenDopEncoder path is exactly this encode call.
+        # Probe a nonempty cut again after prefill, and reject a mismatch.
+        probe=next(p for p in prompts if p)
+        with torch.no_grad():
+            assert torch.equal(cached[probe], encoder.encode([probe])[0].detach().to('cpu')), 'Frozen text embedding prefill mismatch'
+        total=sum(v.nbytes for v in cached.values())
+        encoder.release(); encoder.encode=lookup
+        dataset._fill_text=MossDataset._text_offline
+        gc.collect()
+        if torch.cuda.is_available(): torch.cuda.empty_cache()
+        log.info(f'Packed caption prefill: {written} native master encodings ({hits} hits), {len(cached)} exact auxiliary encodings ({total} bytes); frozen encoder released before gradients.')
+        return warm
+    def inputs(k,built,device,loader,writer):
+        if not cached: raise ValueError('Packed caption prefill did not run')
+        return old_inputs({**k,'TEXT_CACHE':'offline'},built,device,loader,writer)
+    entry._prewarm,entry._inputs,entry.build_ahead=prewarm,inputs,lambda *_:None
+    try:
+        yield
+    finally:
+        entry._prewarm,entry._inputs,entry.build_ahead=old_prewarm,old_inputs,old_ahead
+        cached.clear()
+
+
+@contextmanager
+def use_packed_cuts(entry, bank):
+    with use_cuts(bank), packed_prefill(entry,bank):
+        yield

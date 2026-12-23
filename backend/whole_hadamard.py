@@ -1,5 +1,6 @@
 """Toolkit policy and scoped native integration for whole-matrix packed Hadamard."""
 from contextlib import contextmanager
+from functools import wraps
 import ctypes
 import math
 import os
@@ -92,6 +93,8 @@ def file_budget(settings):
     if parent is None or disk_usage(parent).free < budget:
         raise ValueError(f"Whole Transformer Hadamard INT8 needs {budget/GIB:.1f} GiB free "
                          "on the output drive for packed scratch, resumable checkpoints and final export.")
+    if settings.get("GRAD_OFFLOAD") and available_ram() < base_bytes+12*GIB:
+        raise ValueError("Whole Transformer Hadamard caption priority needs host RAM for parameter-dtype gradient sums and training headroom.")
     if resume and available_ram() < factor_bytes+12*GIB:
         raise ValueError("Not enough available physical RAM to load the packed Hadamard checkpoint safely.")
     return budget
@@ -114,6 +117,7 @@ def runtime(entry, settings, enabled):
         return
     native = require_native()
     from kohakumoss.training.build import model
+    from kohakumoss.training.memory import optimizers as memory_optimizers
     from kohakumoss.training.optim.optimizers.factory import OPTIMIZERS
     from kohakumoss_common.log import get_logger
     from safetensors import safe_open
@@ -123,6 +127,9 @@ def runtime(entry, settings, enabled):
     ordinary = OPTIMIZERS.get(NAME)
     build_trainable = model.build_trainable
     build_callbacks = entry.build_callbacks
+    original_offload = memory_optimizers.attach_grad_offload
+    def parameter_offload(engines, params, pinned=True):
+        return original_offload(engines, params, pinned, sum_dtype="parameter")
     log = get_logger(__name__)
     names, expected, optimizers = {}, set(), {}
     output = Path(settings["OUTPUT_DIR"]).resolve()
@@ -182,6 +189,7 @@ def runtime(entry, settings, enabled):
                              f"factor bytes by device/host/disk: {storage.gpu_bytes}/"
                              f"{storage.host_bytes}/{storage.disk_bytes}.")
 
+        @wraps(build_callbacks)
         def callbacks(*args, **kwargs):
             result = build_callbacks(*args, **kwargs)
             guard = AssertCoverage()
@@ -192,9 +200,13 @@ def runtime(entry, settings, enabled):
         model.build_trainable = trainable
         OPTIMIZERS.add(NAME, optimizer)
         entry.build_callbacks = callbacks
+        if settings.get("CAPTION_PRIORITY_SCHEDULE") and settings.get("GRAD_OFFLOAD"):
+            memory_optimizers.attach_grad_offload = parameter_offload
+            log.info("Packed Hadamard caption priority: native parameter-dtype host gradient sums (BF16 weights, FP32 optimizer math).")
         try:
             yield
         finally:
+            memory_optimizers.attach_grad_offload = original_offload
             entry.build_callbacks = build_callbacks
             OPTIMIZERS.add(NAME, ordinary)
             model.build_trainable = build_trainable

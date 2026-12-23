@@ -32,6 +32,11 @@ def full_model_profile(
         ordinary_keys={'TEXT_ENCODER','TEXT_ENCODE','VAE','DATA_SCAN_WORKERS','NUM_WORKERS',
                        'TUNE','METRICS_LEVEL','STRICT_RESUME_RECIPE','BASE_PRECISION','TRAIN_ATTENTION_BACKEND','ALLOW_RESUME_ATTENTION_CHANGE'}
         opts=process.get('kohaku_options',{})
+        packed_priority=(process.get('network',{}).get('whole_hadamard_int8') is True
+                         and bool(opts.get('CAPTION_PRIORITY_SCHEDULE')) and not edit_mode
+                         and not arc_full and not low_vram_full)
+        if packed_priority:
+            ordinary_keys.add('CAPTION_PRIORITY_SCHEDULE')
         source_resolutions=[d.get('resolution',[]) for d in process['datasets']]
         if arc_full:
             ordinary_keys.update(('ARC_XPU_FULL_PROBE','ARC_XPU_FULL'))
@@ -91,6 +96,8 @@ def full_model_profile(
                          MEMORY_PROFILE='manual',STREAM='off',STREAM_RESIDENT=None,OPTIM_STATE='gpu',
                          GRAD_OFFLOAD=False,FUSED_STEP=True,CHECKPOINT='block',GRAD_CLIP=0.,KEEP_LAST=1,
                          CHECKPOINT_EXPORT=False,FINAL_CHECKPOINT=True,NUM_WORKERS=0,VAE_ENCODE={'memory':'offload'})
+            if packed_priority:
+                draft['GRAD_OFFLOAD']=True
             if attention_backend in ('auto','math','efficient','efficient_strict','cudnn'):
                 draft['TRAIN_ATTENTION_BACKEND']=attention_backend
             if allow_attention_change is True:

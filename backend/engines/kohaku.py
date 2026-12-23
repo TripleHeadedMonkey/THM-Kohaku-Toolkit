@@ -248,11 +248,11 @@ class KohakuMossEngine:
             compat=compat|{"external_mask_policies":policies}
         cuts, cut_hook = None, nullcontext()
         if compat.get('reviewed_caption_cuts'):
-            from caption_cuts import fingerprint, load, use_cuts
+            from caption_cuts import fingerprint, load, use_cuts, use_packed_cuts
             cuts = load(compat['reviewed_caption_cuts'])
             compat = compat | {'reviewed_caption_cuts_digest': fingerprint(cuts)}
             if not compat.get('scheduled_updates'):
-                cut_hook = use_cuts(cuts)
+                cut_hook = use_packed_cuts(entry,cuts) if compat.get("whole_hadamard_int8") else use_cuts(cuts)
         if arc_smoke:
             from engines.progress_hook import progress_hook
             hooks = progress_hook(entry, self.progress_store, resumable=False)

@@ -29,7 +29,7 @@ def _subject(datasets, draft, *, base, external_masks, unload_text):
 
 
 def compose_training_policies(process, datasets, draft, *, base, external_masks,
-                              unload_text, alternate_resume, trigger, priority_dataset_triggers):
+                              unload_text, alternate_resume, trigger, priority_dataset_triggers, reviewed_full_base=False):
     """Keep feature validation local while composing known interactions explicitly.
 
     The caller owns the translated draft. Successful policies may add supporting
@@ -62,7 +62,7 @@ def compose_training_policies(process, datasets, draft, *, base, external_masks,
         errors.append(str(exc))
 
     try:
-        cuts = caption_cuts_policy(process.get("kohaku_caption_cuts_folder"), draft, base=base)
+        cuts = caption_cuts_policy(process.get("kohaku_caption_cuts_folder"), draft, base=base or reviewed_full_base)
         if cuts:
             compat["reviewed_caption_cuts"] = cuts
             _online_defaults(draft, cache_for_all_text_modes=True)

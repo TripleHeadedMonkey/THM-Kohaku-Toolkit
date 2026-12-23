@@ -604,6 +604,9 @@ def inspect_job(job):
         training_features, feature_exact_resume, feature_errors = compose_training_policies(
             process, datasets, draft,
             base=arch in ('moss_image', 'moss_image:base') and not edit_mode and not full_profile,
+            reviewed_full_base=(full_profile and arch in ('moss_image','moss_image:base')
+                                and not edit_mode and network.get('whole_hadamard_int8') is True
+                                and draft.get('GRAD_OFFLOAD') is True),
             external_masks=external_masks_active,
             unload_text=unload_text,
             alternate_resume=bool(resume_controls or resume_rate is not None or init_lora),
