@@ -5,6 +5,7 @@ import { SelectInput } from '@/components/formInputs';
 import { Checkbox } from '@/components/formInputs';
 import { NumberInput } from '@/components/formInputs';
 import TargetNameField from './TargetNameField';
+import DataComponentSelector from './DataComponentSelector';
 import type { JobConfig } from '@/types';
 import { CustomComponentFields, isCustomComponent, useCustomComponents } from './CustomComponentOptions';
 
@@ -33,8 +34,9 @@ export default function TargetJobCard({ jobConfig, setJobConfig, runId, disableS
           const network = jobConfig.config.process[0].network;
           const selected=local.components.find(c=>c.name===value);
           const adapterParams=selected ? {component_sha256:selected.sha256} : undefined;
-          const updated = value === 'lora' ? {...network, type:value, adapter_component_params:adapterParams}
-            : {...network, type:value, adapter_component_params:adapterParams, dropout:undefined, pretrained_lora_path:undefined};
+          const fullFields=value==='full' ? {} : {full_weight_component:undefined,full_weight_component_params:undefined,full_weight_targets:undefined};
+          const updated = value === 'lora' ? {...network, ...fullFields, type:value, adapter_component_params:adapterParams}
+            : {...network, ...fullFields, type:value, adapter_component_params:adapterParams, dropout:undefined, pretrained_lora_path:undefined};
           if (value === 'full' && intelProfile) {
             const options = {...mossProcess.kohaku_options};
             delete options.LOW_VRAM_FULL;
@@ -78,6 +80,17 @@ export default function TargetJobCard({ jobConfig, setJobConfig, runId, disableS
               ? [{ value: 'full', label: 'Full Model (BF16 Adafactor)' }] : [])),
         ]}
       />
+      {isMoss && !officialMossEdit && !intelProfile && mossProcess.network?.type==='full' && <div className="space-y-2">
+        <DataComponentSelector kind="full_weight" label="Local full-weight method" selected={mossProcess.network.full_weight_component}
+          values={mossProcess.network.full_weight_component_params}
+          setSelected={(name,params)=>setJobConfig({...mossProcess.network,full_weight_component:name,full_weight_component_params:params,full_weight_targets:name ? mossProcess.network?.full_weight_targets : undefined},'config.process[0].network')}
+          setField={(key,value)=>setJobConfig(value,'config.process[0].network.full_weight_component_params.'+key)} />
+        {mossProcess.network.full_weight_component && <>
+          <TargetNameField label="Exact dense linear module paths" values={mossProcess.network.full_weight_targets} onCommit={parts=>setJobConfig(parts,'config.process[0].network.full_weight_targets')} />
+          <NumberInput label="Maximum trainable elements (including factors)" min={1} max={16000000}
+            value={mossProcess.network.full_weight_max_elements ?? 1000000} onChange={value=>setJobConfig(value ?? 1000000,'config.process[0].network.full_weight_max_elements')} />
+        </>}
+      </div>}
       {isMoss && !officialMossEdit && !intelProfile && <CustomComponentFields component={local.component} selected={mossProcess.network?.type}
         errors={local.errors} values={mossProcess.network?.adapter_component_params ?? {}} refresh={local.refresh}
         onChange={(key,value)=>setJobConfig(value, 'config.process[0].network.adapter_component_params.'+key)} />}

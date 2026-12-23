@@ -640,6 +640,12 @@ def inspect_job(job):
         if custom_hooks:
             training_features['custom_training_hooks']=custom_hooks
         from custom_adapter_components import adapter_profile_errors
+        from custom_full_weights import select_full_weights
+        full_weights=select_full_weights(network,draft,training_features,errors,
+            ordinary=full_profile and arch in ('moss_image','moss_image:base') and not edit_mode and not arc_full)
+        if full_weights:
+            training_features['custom_full_weights']=full_weights
+            exact_resume=True
         custom_adapter=is_custom(algo)
         if custom_adapter:
             errors.extend(adapter_profile_errors(draft,network,training_features,raw_train,ordinary=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile))

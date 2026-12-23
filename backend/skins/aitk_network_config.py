@@ -25,13 +25,15 @@ def network_settings(process, errors):
         errors.append('Adapter neuron dropout must be between zero and one (exclusive)')
         neuron_dropout=0.
     for key in sorted(set(network) - {'type', 'linear', 'linear_alpha', 'conv', 'conv_alpha', 'lokr_full_rank', 'lokr_factor', 'network_kwargs', 'pretrained_lora_path', 'rank', 'alpha',
-                                       'dropout','transformer_only','old_lokr_format','adapter_component_params'}):
+                                       'dropout','transformer_only','old_lokr_format','adapter_component_params','full_weight_component','full_weight_component_params','full_weight_targets','full_weight_max_elements'}):
         errors.append('Unmapped network setting: ' + key)
     algo = network.get('type')
     if not is_custom(algo) and algo not in ('lora', 'loha', 'lokr', 'full'):
         errors.append('Adapter type is not supported by this draft')
     if not is_custom(algo) and network.get('adapter_component_params'):
         errors.append('Local adapter settings require a selected custom adapter')
+    if algo!='full' and any(network.get(k) for k in ('full_weight_component','full_weight_component_params','full_weight_targets')):
+        errors.append('Full-weight components require Full Model target type')
     init_lora = network.get('pretrained_lora_path')
     if init_lora not in (None, ''):
         if (not isinstance(init_lora, str) or Path(init_lora).suffix.lower()!='.safetensors'

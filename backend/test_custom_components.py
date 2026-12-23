@@ -33,7 +33,7 @@ def main():
             assert {(s["kind"],s["name"]) for s in result["components"]}=={
                 ("optimizer","custom_native_adamw"),("scheduler","custom_linear"),
                 ("timestep","custom_native_uniform"),("weighting","custom_sigma_blend"),("loss","custom_native_huber"),
-                ("caption","custom_caption_prefix"),("dataset","custom_folder_scope"),("planner","custom_native_crop"),("mask","custom_alpha_provider"),("conditioning","custom_native_contrast"),("update","custom_periodic_loss_scale"),("adapter","custom_native_loha_init")}
+                ("caption","custom_caption_prefix"),("dataset","custom_folder_scope"),("planner","custom_native_crop"),("mask","custom_alpha_provider"),("conditioning","custom_native_contrast"),("update","custom_periodic_loss_scale"),("adapter","custom_native_loha_init"),("full_weight","custom_direct_matrix"),("full_weight","custom_hadamard_matrix")}
             assert_rejected(lambda: read_component("optimizer","../not_allowed"))
             assert_rejected(lambda: custom_settings("optimizer","custom_native_adamw",{"amsgrad":1}))
             assert_rejected(lambda: custom_settings("scheduler","custom_linear",{"start_factor":2}))
@@ -304,6 +304,67 @@ def main():
             assert_rejected(lambda:register_selected(plan["draft"]))
             adsource.write_bytes(old)
             print("Native custom adapter, exact optimizer resume, exported LoHa delta and unchanged built-ins passed")
+            from custom_full_weights import construct_trainable,load_method,full_weight_scope
+            from kohakumoss.training.build import model as native_model
+            def make_full(kind):
+                torch.manual_seed(88)
+                net=Tiny()
+                spec={"name":"custom_"+kind+"_matrix","options":custom_settings("full_weight","custom_"+kind+"_matrix",{}),
+                      "targets":["proj"],"max_elements":128}
+                initial=net.proj.weight.detach().clone()
+                trainable=construct_trainable(net,spec,load_method(spec))
+                assert torch.equal(net.proj.weight,initial)
+                opt=torch.optim.AdamW(trainable.trainable_params(),lr=.01,weight_decay=0)
+                return net,trainable,opt,initial
+            direct,dtrain,dopt,_=make_full("direct")
+            hada,htrain,hopt,base=make_full("hadamard")
+            assert len(dtrain.names)==1 and len(htrain.names)==2
+            assert {p.numel() for p in htrain.trainable_params()}=={64}
+            update_adapter(direct,dtrain,dopt)
+            update_adapter(hada,htrain,hopt)
+            assert torch.allclose(direct.proj.weight,hada.proj.weight,atol=1e-7,rtol=1e-6)
+            update_adapter(hada,htrain,hopt)
+            state={k:v.clone() for k,v in htrain.state_dict().items()}
+            opt_state=copy.deepcopy(hopt.state_dict())
+            assert any(k.endswith("gate") and not torch.equal(v,torch.ones_like(v)) for k,v in state.items())
+            update_adapter(hada,htrain,hopt)
+            resumed,rtrain,ropt,_=make_full("hadamard")
+            rtrain.load_state_dict(state)
+            ropt.load_state_dict(opt_state)
+            update_adapter(resumed,rtrain,ropt)
+            assert all(torch.equal(v,rtrain.state_dict()[k]) for k,v in htrain.state_dict().items())
+            assert torch.equal(hada.proj.weight,resumed.proj.weight)
+            factors=hada.proj.parametrizations.weight[0]
+            assert torch.equal(hada.proj.weight,base+factors.delta*factors.gate)
+            old=native_model.build_trainable
+            scope={"name":"custom_hadamard_matrix","options":custom_settings("full_weight","custom_hadamard_matrix",{}),
+                   "targets":["proj"],"max_elements":128}
+            with full_weight_scope(scope):
+                assert native_model.build_trainable is not old
+            assert native_model.build_trainable is old
+            from custom_full_weights import select_full_weights
+            from skins.resume_recipe import resume_recipe
+            config={"full_weight_component":"custom_hadamard_matrix","full_weight_targets":["proj"],
+                    "full_weight_max_elements":128}
+            draft={"STREAM":"off","SAMPLE_EVERY":0}
+            errors=[]
+            selected=select_full_weights(config,draft,{},errors,ordinary=True)
+            assert not errors and selected and draft["FUSED_STEP"] is False
+            assert resume_recipe(draft,{"custom_full_weights":selected})!=resume_recipe(draft,{"custom_full_weights":{**selected,"targets":["other"]}})
+            errors=[]
+            assert select_full_weights({**config,"full_weight_targets":[["invalid"]]},draft,{},errors,ordinary=True) is None and errors
+            try:
+                construct_trainable(Tiny(),{**scope,"max_elements":127},load_method(scope))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("two-factor budget exceeded without rejection")
+            method_file=root/"full_weights"/"custom_hadamard_matrix"/"implementation.py"
+            prior=method_file.read_bytes()
+            method_file.write_bytes(prior+b"\n# changed\n")
+            assert_rejected(lambda:load_method(scope))
+            method_file.write_bytes(prior)
+            print("Native full-weight direct/Hadamard first-update parity, learned gate, exact resume and merge passed")
             from skins.resume_recipe import resume_recipe
             fingerprint=resume_recipe(settings,{})
             src.write_bytes(src.read_bytes()+b"# edited\n")

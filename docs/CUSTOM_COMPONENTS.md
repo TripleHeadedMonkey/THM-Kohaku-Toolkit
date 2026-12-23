@@ -23,7 +23,7 @@ built-in algorithm into a plugin.
 1. Install or obtain the implementation you want to adapt. Review it and its
    dependencies; executable Python has the privileges of your account.
 2. In the Toolkit checkout, copy one of the [example folders](../examples/custom_components/)
-   into the corresponding folder under `custom_components/` (optimizers, schedulers, timesteps, weightings, losses, captions, datasets, planners, masks, conditioning, updates, or adapters).
+   into the corresponding folder under `custom_components/` (optimizers, schedulers, timesteps, weightings, losses, captions, datasets, planners, masks, conditioning, updates, adapters, or full_weights).
    Each component is a folder named `custom_<id>`, containing just
    `component.json` and `implementation.py`. You can set the host environment
    variable `KOHAKU_CUSTOM_COMPONENTS` to an absolute alternative root.
@@ -58,7 +58,7 @@ Example optimizer descriptor:
 }
 ```
 
-The folder and name must match. Kinds are `optimizer`, `scheduler`, `timestep`, `weighting`, `loss`, `caption`, `dataset`, `planner`, `mask`, `conditioning`, `update`, and `adapter`.
+The folder and name must match. Kinds are `optimizer`, `scheduler`, `timestep`, `weighting`, `loss`, `caption`, `dataset`, `planner`, `mask`, `conditioning`, `update`, `adapter`, and `full_weight`.
 `state_bytes` is the optimizer-state byte estimate per trainable parameter;
 schedulers omit it. A parameter has a label, type (`boolean`, `integer`,
 `number`, `text` or `choice`) and default, with optional numeric `min`/`max`
@@ -354,3 +354,68 @@ configuration translations remained unchanged.
 
 All 1,260 exported GPU tensors also matched the final raw checkpoint after
 conversion to the export dtype.
+
+## Selective full-weight methods
+
+Full-weight extensions use Kohaku's FullTrainable object rather than the
+LyCORIS adapter registry. They operate on selected complete dense linear
+matrices of an otherwise frozen BF16 MOSS Base model. Choose Full Model
+and a Local full-weight method, supply exact native module paths, and set
+the maximum number of trainable elements (including any factors).
+
+Place a reviewed full_weight manifest and Python implementation in
+full_weights/custom_<id>. Export build_full_weight_method(**options),
+returning a callable (name, weight) -> None or torch.nn.Module. The callable
+is invoked once per selected dense matrix. None selects the actual full
+weight for direct optimization. Otherwise the module parametrizes the
+weight, must start exactly at the base matrix, and must expose full-size
+floating-point trainable factors on the same device. Do not use extra
+mutable state, hidden random side effects, low-rank matrices or in-place
+writes to the base weight. The native optimizer, checkpoint, and merged
+export own the training lifecycle.
+
+Compare [direct full-matrix training](../examples/custom_components/full_weights/custom_direct_matrix/implementation.py)
+with [Hadamard-gated full-matrix training](../examples/custom_components/full_weights/custom_hadamard_matrix/implementation.py).
+The Hadamard example uses W = W0 + D * G, with full-size trainable D=0
+and G=1 at initialization and element-wise multiplication. Both factors
+receive ordinary gradients; the gate initially has zero gradient because
+D is zero. It is neither a low-rank adapter nor an averaging operation.
+The export materializes the effective trained weight through Kohaku's
+native export-state function; the factors stay in the resumable training
+checkpoint rather than in the inference model. Small selected factors
+retain FP32 master precision while computation stays BF16.
+
+The v1 path intentionally selects only dense resident matrices, with the
+existing ordinary Base Adafactor profile, no previews or fused updates,
+and one final merged Comfy model. It checks the explicit element budget
+before and after construction, and the host must have disk space for the
+base-size export and two compact training states. This is not arbitrary
+whole-model Hadamard fine-tuning: two trainable full-size factors for every
+weight would require substantially more memory. Do not change the target
+list, code, or settings across a checkpoint resume.
+
+The matched native-linear CPU test verifies identical initialization and
+first direct/Hadamard update, nontrivial gate learning, exact next-update
+continuation after checkpoint restore, and equivalence of the effective
+weight to the folded product. This is a mechanism test, not evidence of
+better image quality.
+
+### Verified MOSS GPU mechanism
+
+A three-update 256px MOSS Base job at a starting rate of 2e-5 selected
+final_linear_video (128 x 3072) and trained two FP32 full-size factors,
+786,432 elements total. The queue paused after update one. Re-launching in
+a fresh worker restored the checkpoint, completed updates two and three,
+and exported the full merged Comfy model. The first checkpoint contained
+a nonzero delta and unchanged unit gate, as expected. At the final
+checkpoint all 393,216 delta elements and 392,045 gate elements had
+changed. The BF16 merged matrix exactly matched the original matrix plus
+the learned factor product after normal dtype conversion. Representative
+unselected weights remained unchanged. The Windows UI type check/build
+and 3,360 built-in job comparisons passed.
+
+The direct example was tested in the matched native-linear CPU fixture;
+the Hadamard example also passed the real MOSS GPU proof. No model-quality
+advantage is claimed. The experiment does not establish that all
+full-model matrices can simultaneously use this two-factor scheme on a
+24 GiB GPU.

@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "name": "custom_direct_matrix",
+  "kind": "full_weight",
+  "label": "Direct Matrix",
+  "description": "Train selected native full-size weight matrices directly.",
+  "fields": {}
+}

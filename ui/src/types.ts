@@ -65,6 +65,10 @@ export interface GPUApiResponse {
 
 export interface NetworkConfig {
   type: string;
+  full_weight_component?: string | null;
+  full_weight_component_params?: Record<string, unknown>;
+  full_weight_targets?: string[];
+  full_weight_max_elements?: number;
   adapter_component_params?: Record<string, unknown>;
   pretrained_lora_path?: string;
   dropout?: number;

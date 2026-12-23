@@ -131,7 +131,12 @@ class KohakuMossEngine:
             self.check_prepared_quantized_assets(settings, compat)
             if compat.get('full_base_adafactor'):
                 from skins.full_base_adafactor import file_budget
-                file_budget(settings, save=not compat.get('arc_xpu_full_probe'))
+                if compat.get('custom_full_weights'):
+                    from custom_full_weights import full_weight_budget, load_method
+                    full_weight_budget(settings,compat['custom_full_weights'])
+                    load_method(compat['custom_full_weights'])
+                else:
+                    file_budget(settings, save=not compat.get('arc_xpu_full_probe'))
         except (ValueError,OSError) as exc:
             return {'ok':False,'errors':[str(exc)]}
         with self.validation_scope(compat):
@@ -187,7 +192,11 @@ class KohakuMossEngine:
         settings = resolve_assets(raw_settings, compat)
         if compat.get('full_base_adafactor'):
             from skins.full_base_adafactor import file_budget
-            file_budget(settings, save=not arc_smoke)
+            if compat.get('custom_full_weights'):
+                from custom_full_weights import full_weight_budget
+                full_weight_budget(settings,compat['custom_full_weights'])
+            else:
+                file_budget(settings, save=not arc_smoke)
         if compat.get('resume_lr_override') is not None and not settings.get('RESUME'):
             raise ValueError('Resume learning rate override is only available for a job with a resume checkpoint')
         checked = self.validate(settings)

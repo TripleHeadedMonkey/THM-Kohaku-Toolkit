@@ -2,7 +2,7 @@ import { SelectInput } from '@/components/formInputs';
 import { CustomComponentFields, useCustomComponents } from './CustomComponentOptions';
 
 type Props = {
-  kind: 'caption' | 'dataset' | 'planner' | 'mask' | 'conditioning' | 'update';
+  kind: 'caption' | 'dataset' | 'planner' | 'mask' | 'conditioning' | 'update' | 'full_weight';
   label: string;
   selected?: string | null;
   values?: Record<string, unknown>;

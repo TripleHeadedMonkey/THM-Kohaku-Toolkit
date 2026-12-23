@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "name": "custom_hadamard_matrix",
+  "kind": "full_weight",
+  "label": "Hadamard Matrix",
+  "description": "Train two full-size factors: zero delta and unit gate, merged into the original matrix on export.",
+  "fields": {}
+}

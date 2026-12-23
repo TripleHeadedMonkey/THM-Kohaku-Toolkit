@@ -10,7 +10,7 @@ from skins.aitk_errors import UnsupportedSettings
 
 KINDS = {"optimizer": "optimizers", "scheduler": "schedulers",
          "timestep": "timesteps", "weighting": "weightings", "loss": "losses",
-         "caption": "captions", "dataset": "datasets", "planner": "planners", "mask": "masks", "conditioning": "conditioning", "update": "updates", "adapter": "adapters"}
+         "caption": "captions", "dataset": "datasets", "planner": "planners", "mask": "masks", "conditioning": "conditioning", "update": "updates", "adapter": "adapters", "full_weight": "full_weights"}
 NAME = re.compile(r"custom_[a-z][a-z0-9_]{0,47}\Z")
 FIELD = re.compile(r"[a-z][a-z0-9_]{0,47}\Z")
 RESERVED = {"component_sha256", "lr", "betas", "eps", "weight_decay", "device",
