@@ -59,6 +59,8 @@ Face-description training and Subject Balance are separate experiments. See the 
 
 The Toolkit’s original code uses [KohakuMoss License 1.0](LICENSE). See [licensing scope and third-party notices](LICENSING.md).
 
+[Whole Transformer Hadamard INT8](docs/WHOLE_HADAMARD_INT8.md) is an experimental, opt-in Full Model method with compressed factor storage and native BF16 export.
+
 ## Credits and support
 
 - Triple Headed Monkey: integration and toolkit. [Support THM Labs](https://whop.com/thm-labs/).

@@ -65,6 +65,7 @@ export interface GPUApiResponse {
 
 export interface NetworkConfig {
   type: string;
+  whole_hadamard_int8?: boolean;
   full_weight_component?: string | null;
   full_weight_component_params?: Record<string, unknown>;
   full_weight_targets?: string[];

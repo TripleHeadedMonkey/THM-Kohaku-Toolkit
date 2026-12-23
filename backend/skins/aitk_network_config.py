@@ -25,7 +25,7 @@ def network_settings(process, errors):
         errors.append('Adapter neuron dropout must be between zero and one (exclusive)')
         neuron_dropout=0.
     for key in sorted(set(network) - {'type', 'linear', 'linear_alpha', 'conv', 'conv_alpha', 'lokr_full_rank', 'lokr_factor', 'network_kwargs', 'pretrained_lora_path', 'rank', 'alpha',
-                                       'dropout','transformer_only','old_lokr_format','adapter_component_params','full_weight_component','full_weight_component_params','full_weight_targets','full_weight_max_elements'}):
+                                       'dropout','transformer_only','old_lokr_format','adapter_component_params','full_weight_component','full_weight_component_params','full_weight_targets','full_weight_max_elements','whole_hadamard_int8'}):
         errors.append('Unmapped network setting: ' + key)
     algo = network.get('type')
     if not is_custom(algo) and algo not in ('lora', 'loha', 'lokr', 'full'):

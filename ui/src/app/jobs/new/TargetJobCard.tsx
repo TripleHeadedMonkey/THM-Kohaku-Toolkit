@@ -34,7 +34,7 @@ export default function TargetJobCard({ jobConfig, setJobConfig, runId, disableS
           const network = jobConfig.config.process[0].network;
           const selected=local.components.find(c=>c.name===value);
           const adapterParams=selected ? {component_sha256:selected.sha256} : undefined;
-          const fullFields=value==='full' ? {} : {full_weight_component:undefined,full_weight_component_params:undefined,full_weight_targets:undefined};
+          const fullFields=value==='full' ? {} : {full_weight_component:undefined,full_weight_component_params:undefined,full_weight_targets:undefined,whole_hadamard_int8:undefined};
           const updated = value === 'lora' ? {...network, ...fullFields, type:value, adapter_component_params:adapterParams}
             : {...network, ...fullFields, type:value, adapter_component_params:adapterParams, dropout:undefined, pretrained_lora_path:undefined};
           if (value === 'full' && intelProfile) {
@@ -81,10 +81,20 @@ export default function TargetJobCard({ jobConfig, setJobConfig, runId, disableS
         ]}
       />
       {isMoss && !officialMossEdit && !intelProfile && mossProcess.network?.type==='full' && <div className="space-y-2">
-        <DataComponentSelector kind="full_weight" label="Local full-weight method" selected={mossProcess.network.full_weight_component}
+        <Checkbox label="Whole Transformer Hadamard INT8 (experimental)"
+          checked={mossProcess.network.whole_hadamard_int8 ?? false}
+          disabled={!!runId || !!mossProcess.network.full_weight_component}
+          onChange={enabled => setJobConfig(enabled, 'config.process[0].network.whole_hadamard_int8')} />
+        {mossProcess.network.whole_hadamard_int8 && <p className="text-xs text-gray-400">
+          Every trainable transformer matrix gets full-size Hadamard factors. INT8 compresses
+          the factors between updates; math stays FP32 and the final Comfy model is BF16.
+          Select your learning rate independently. Turn this off before selecting a local
+          selective method.
+        </p>}
+        {!mossProcess.network.whole_hadamard_int8 && <DataComponentSelector kind="full_weight" label="Local full-weight method" selected={mossProcess.network.full_weight_component}
           values={mossProcess.network.full_weight_component_params}
           setSelected={(name,params)=>setJobConfig({...mossProcess.network,full_weight_component:name,full_weight_component_params:params,full_weight_targets:name ? mossProcess.network?.full_weight_targets : undefined},'config.process[0].network')}
-          setField={(key,value)=>setJobConfig(value,'config.process[0].network.full_weight_component_params.'+key)} />
+          setField={(key,value)=>setJobConfig(value,'config.process[0].network.full_weight_component_params.'+key)} />}
         {mossProcess.network.full_weight_component && <>
           <TargetNameField label="Exact dense linear module paths" values={mossProcess.network.full_weight_targets} onCommit={parts=>setJobConfig(parts,'config.process[0].network.full_weight_targets')} />
           <NumberInput label="Maximum trainable elements (including factors)" min={1} max={16000000}

@@ -58,6 +58,8 @@ def runtime_hooks(entry, progress_store, settings, compat):
     if compat.get('full_base_adafactor') and not compat.get('arc_xpu_full') and not compat.get('custom_full_weights'):
         from skins.full_base_adafactor import resident_bf16_adafactor
         yield resident_bf16_adafactor(True)
+    from whole_hadamard import runtime as packed_hadamard
+    yield packed_hadamard(entry, settings, compat.get('whole_hadamard_int8'))
     from custom_full_weights import full_weight_scope
     yield full_weight_scope(compat.get('custom_full_weights'))
     yield progress_hook(entry, progress_store, resumable=not compat.get('arc_xpu_full_probe'))

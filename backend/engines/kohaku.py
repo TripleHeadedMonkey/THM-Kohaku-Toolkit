@@ -135,6 +135,10 @@ class KohakuMossEngine:
                     from custom_full_weights import full_weight_budget, load_method
                     full_weight_budget(settings,compat['custom_full_weights'])
                     load_method(compat['custom_full_weights'])
+                elif compat.get('whole_hadamard_int8'):
+                    from whole_hadamard import file_budget as packed_budget, require_native
+                    require_native()
+                    packed_budget(settings)
                 else:
                     file_budget(settings, save=not compat.get('arc_xpu_full_probe'))
         except (ValueError,OSError) as exc:
@@ -195,6 +199,12 @@ class KohakuMossEngine:
             if compat.get('custom_full_weights'):
                 from custom_full_weights import full_weight_budget
                 full_weight_budget(settings,compat['custom_full_weights'])
+            elif compat.get('whole_hadamard_int8'):
+                from whole_hadamard import file_budget as packed_budget, require_native
+                if kind != 'cuda':
+                    raise ValueError('Whole Transformer Hadamard INT8 requires the CUDA worker.')
+                require_native()
+                packed_budget(settings)
             else:
                 file_budget(settings, save=not arc_smoke)
         if compat.get('resume_lr_override') is not None and not settings.get('RESUME'):

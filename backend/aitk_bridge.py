@@ -646,6 +646,12 @@ def inspect_job(job):
         if full_weights:
             training_features['custom_full_weights']=full_weights
             exact_resume=True
+        from whole_hadamard import select as select_whole_hadamard
+        if select_whole_hadamard(network,draft,training_features,errors,
+                ordinary=full_profile and arch in ('moss_image','moss_image:base') and not edit_mode and not arc_full,
+                resume_lr=resume_rate is not None):
+            training_features['whole_hadamard_int8']=True
+            exact_resume=True
         custom_adapter=is_custom(algo)
         if custom_adapter:
             errors.extend(adapter_profile_errors(draft,network,training_features,raw_train,ordinary=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile))
