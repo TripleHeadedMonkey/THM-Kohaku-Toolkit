@@ -1,5 +1,14 @@
 # Extending THM Kohaku Toolkit
 
+Start with [the timestep sampler walkthrough](EXTENDING_TIMESTEPS.md). It traces
+a working option from the job form to the trainer, gives you a runnable CPU check,
+and shows what to change when developing a sampler of your own.
+
+The Toolkit has explicit extension points in its source, not a drop-in
+`custom_nodes` directory or a public third-party plugin loader. Contributors add or
+extend code in the Toolkit or its pinned trainer and test it through the standard
+job path. A job file supplies data and settings; it cannot register Python code.
+
 ## Develop a preview people can use
 
 The Toolkit implements and tests image diffusion training ideas on MOSS-Image.
@@ -16,13 +25,28 @@ training behavior, then name the model, optimizer and profiles actually verified
 - Keep manual controls available. Label pilots separately and avoid claiming
   compatibility with models or workflows that have not been tested.
 
+## The compatibility contract
+
+The contract governs how an extension connects to the Toolkit, not what method
+it implements. An experimental feature can introduce a new sampler, loss,
+data view, or optimizer without inheriting unrelated training choices.
+
+| Boundary | What a compatible extension needs to do |
+| --- | --- |
+| Job inputs | Use named, serializable settings with clear units, defaults and allowed values. Keep the feature off unless a job explicitly opts in. |
+| Validation | State the model and runtime requirements. Reject invalid inputs and unverified combinations with an actionable reason instead of dropping settings or substituting a different algorithm. |
+| Runtime | Register code explicitly in the appropriate registry or hook. Use the supplied RNG when sampling, keep worker state local, and restore temporary hooks on success, error or stop. |
+| Composition | Touch only the feature’s own settings and outputs. Verify it alone, then test the combinations you intend to support. |
+| Checkpoints | Preserve the state needed to continue the method. Reject incompatible recipe changes; verify an actual next update after pause and resume. |
+| Evidence | Provide a small runnable example and an observable result. Distinguish CPU checks, GPU checks, and training-quality evidence. |
+
 ## Follow a job through the app
 
 1. The editor lives in `ui/src/app/jobs/new/`. `jobConfig.ts` owns the shape and defaults; `SimpleJob.tsx` and `KohakuOptions.tsx` expose user controls. Include a tooltip, scope, and an unambiguous default. Use separate values when formats differ (for example prepared W4A8 versus scalar UIntX).
 2. The inspect API in `ui/src/app/api/kohaku/inspect/` calls `backend/inspect_job.py`. `backend/aitk_bridge.py` translates job JSON into a native settings draft and compatibility flags. Put eligibility checks here. Reject unsupported combinations with a reason rather than silently discarding a setting or substituting a different one.
 3. `ui/cron/` owns queueing and starts an isolated worker. `backend/ui_launcher.py` loads the claimed job, checks the draft, and selects the checkpoint. `backend/engines/kohaku.py` calls the native Kohaku runtime. Keep host executable paths out of job JSON.
 4. Put small adapters in `backend/skins/` and engine-specific plumbing in `backend/engines/`. Use the explicit registries in `backend/plugins.py` or `backend/core/registry.py` where the caller uses one. These are code-level extension points, not arbitrary executable plugins loaded from YAML. Reuse native callbacks, quantization, and streaming where possible. Wrap temporary hooks in a context manager and restore them even on exceptions.
-5. If a feature changes weight layout, optimizer state, data order, or effective training behavior, add a compatibility key in `backend/skins/resume_recipe.py`. Test that an incompatible checkpoint is rejected and that preview-only edits do not invalidate training state.
+5. If a feature changes weight layout, optimizer state, data order, or effective training behavior, make sure its settings are covered by checkpoint compatibility checks in `backend/skins/resume_recipe.py` or the applicable native check. Test an incompatible checkpoint and any preview-only edits you intend to permit.
 
 ## Pick the nearest example
 
