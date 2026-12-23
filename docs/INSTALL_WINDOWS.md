@@ -9,8 +9,27 @@ A compatible GPU driver and system prerequisites can still require an administra
 
 PowerShell options: `-TrainerHome <path>`, `-ModelsHome <path>`, `-DownloadBaseModels`, `-CheckOnly`, `-NoLaunch`, and `-Port <number>`. The read-only check verifies the trainer's repository, revision ancestry and runtime hooks; it does not install packages. See `trainer-lock.json` for the exact supported fresh-install revision.
 
-## Validation
+## Public MOSS Base starter
 
-On Windows, the pinned fork was freshly cloned and installed in a private folder. The compatibility probe passed for the fork and rejected an unpatched upstream checkout. A clean Toolkit checkout installed Node dependencies, initialized its own database, passed the separate TypeScript check and production build, and started with an empty local queue. A private 6-bit UIntX Base LoRA GPU run using that fresh Windows dependency environment saved at step 1, resumed through step 2, preserved 504 optimizer histories, and exported 756 finite tensors matching the final checkpoint export. The live queue was untouched. The model download path and automatic OS prerequisite installation have not been tested from a blank Windows machine; model weights were reused during verification.
+Select **MOSS Base**, choose **INT8 ConvRot** for the transformer and text encoder, and enter `Comfy-Org/MOSS-Image` in **Name or Path**. Start checks the configured models folder (`KOHAKU_COMFY_MODELS`), the default `models` folder when no other location is configured, and the pinned Hugging Face cache.
 
-After installation, you can also paste the official Comfy-Org MOSS-Image model page into a Base job with both INT8 ConvRot modes enabled. Start first looks for local assets, then offers to download only the missing files or browse the configured model folder. This prompt does not upload files. The Windows installer uses the same pinned public model catalog.
+If files are missing, the dialog lists them and their sizes. Choose **Download missing files** to approve the download, or **Browse for existing files** to select local files without uploading them. Opening the editor or checking settings never downloads weights. For other models or precision profiles, provide compatible local files.
+
+## Manual setup
+
+Install the [THM trainer fork](https://github.com/TripleHeadedMonkey/KohakuMossTrainer) at the revision in [trainer-lock.json](../trainer-lock.json). Follow the fork’s setup instructions for its Python environment. Set `KOHAKU_MOSS_HOME` to the absolute trainer directory and, if necessary, `KOHAKU_MOSS_PYTHON` to its Python executable.
+
+From `ui/`, run:
+
+```sh
+npm ci
+npm run update_db
+npm run build
+npx next start --hostname 127.0.0.1 --port 8675
+```
+
+In a second terminal, run `node dist/cron/worker.js` from `ui/` to start the training worker. The Toolkit does not bundle trainer dependencies, model weights or datasets.
+
+## What has been tested
+
+A clean Windows checkout with the pinned fork installed and built successfully. The compatibility check rejected an unpatched upstream checkout. A 6-bit UIntX Base LoRA run saved a checkpoint, resumed and exported a Comfy-format adapter matching the final checkpoint. The checks reused local weights; downloading models and installing system prerequisites on a blank Windows machine have not been fully verified.

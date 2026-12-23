@@ -1,5 +1,21 @@
 # Extending THM Kohaku Toolkit
 
+## Develop a preview people can use
+
+The Toolkit implements and tests image diffusion training ideas on MOSS-Image.
+Keep the concept separate from the current model integration: document the
+training behavior, then name the model, optimizer and profiles actually verified.
+
+- Give each feature its own settings, validation and opt-in control. A preset
+  should change only its own feature. Test combinations rather than making one
+  feature a requirement for another when it is not needed.
+- Publish a preview when a trainer can run a working example and understand the
+  limits. Document its inputs, how to validate them, and the result to verify.
+  The [repo skills](../AGENTS.md) should point to that same path, so an agent can
+  help prepare or review inputs when local automation is not reliable enough.
+- Keep manual controls available. Label pilots separately and avoid claiming
+  compatibility with models or workflows that have not been tested.
+
 ## Follow a job through the app
 
 1. The editor lives in `ui/src/app/jobs/new/`. `jobConfig.ts` owns the shape and defaults; `SimpleJob.tsx` and `KohakuOptions.tsx` expose user controls. Include a tooltip, scope, and an unambiguous default. Use separate values when formats differ (for example prepared W4A8 versus scalar UIntX).
