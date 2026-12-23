@@ -410,8 +410,9 @@ and exported the full merged Comfy model. The first checkpoint contained
 a nonzero delta and unchanged unit gate, as expected. At the final
 checkpoint all 393,216 delta elements and 392,045 gate elements had
 changed. The BF16 merged matrix exactly matched the original matrix plus
-the learned factor product after normal dtype conversion. Representative
-unselected weights remained unchanged. The Windows UI type check/build
+the learned factor product after normal dtype conversion. All 462
+unselected exported tensors matched the original after normal QKV splitting
+and export dtype conversion. The Windows UI type check/build
 and 3,360 built-in job comparisons passed.
 
 The direct example was tested in the matched native-linear CPU fixture;
