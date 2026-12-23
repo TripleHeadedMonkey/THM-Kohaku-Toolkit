@@ -25,6 +25,18 @@ SAMPLE_AT_START METRICS_LEVEL
 '''.split())
 
 
+# These options belong to the Toolkit integration, not native trainer knobs.
+BRIDGE_OPTIONS = frozenset({
+    'ELEMENT_BOOST_MODEL_ROOT', 'STRICT_RESUME_RECIPE', 'RESUME_LR_OVERRIDE',
+    'RESUME_CONTROL_CHANGES', 'LOW_VRAM_FULL', 'TRAIN_ATTENTION_BACKEND',
+    'ALLOW_RESUME_ATTENTION_CHANGE', 'ARC_XPU_FULL_PROBE', 'ARC_XPU_FULL',
+    'ARC_XPU_EDIT',
+})
+# Native options can exist without having passed queue integration tests.
+UNVERIFIED_QUEUE_OPTIONS = frozenset({'PINNED', 'VAE_ENCODE'})
+VERIFIED_QUEUE_OPTIONS = (FEATURES - UNVERIFIED_QUEUE_OPTIONS) | BRIDGE_OPTIONS
+
+
 def merge(settings, options):
     if not isinstance(options, dict):
         raise UnsupportedSettings('Kohaku options must be an object')

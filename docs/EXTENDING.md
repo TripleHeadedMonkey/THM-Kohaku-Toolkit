@@ -62,6 +62,10 @@ remain outside the training recipe.
 
 ### Example: optimizer and learning-rate settings
 
+The editor composes independent `*JobCard.tsx` components in `SimpleJob.tsx`.
+Add controls to the relevant card or create a focused component. The inherited
+model catalog is retained separately as reference, not advertised as supported.
+
 The [optimizer form](../ui/src/app/jobs/new/OptimizerOptions.tsx) owns editor
 controls; the [optimizer translator](../backend/skins/aitk_optimizer_config.py)
 owns optimizer parameters and validation. The
@@ -71,6 +75,36 @@ same [schedule defaults](../backend/aitk_schedule_defaults.json). Keep shared
 fallbacks there and expose tunable values through job settings. Keep genuine
 runtime constraints explicit, and test both valid settings and the errors for
 unsupported combinations.
+
+### Model, dataset and objective policies
+
+The bridge orchestrates the independent policies in evaluation order. Keep
+feature-specific parsing and mutations inside their owning modules. Pass
+inputs explicitly and return the derived settings; do not add a dependency on
+the job editor or silently enable a different feature.
+
+| Responsibility | Source |
+| --- | --- |
+| Model assets and architecture options | `backend/skins/aitk_model_config.py` |
+| Adapter type, rank, dropout and target filters | `backend/skins/aitk_network_config.py` |
+| Dataset normalization, caption sources and input policy | `backend/skins/aitk_dataset_config.py` |
+| Loss, perceptual features, guidance and EMA configuration | `backend/skins/aitk_objective_config.py`; editor: `ObjectiveOptions.tsx` |
+| Noise choices and loss-cap configuration | `backend/skins/aitk_noise_config.py` |
+| Optimizer-specific runtime profiles | `backend/skins/aitk_optimizer_profile.py` |
+| Text and vision encoder release | `backend/skins/aitk_encoder_profile.py`; editor: `EncoderOptions.tsx` |
+| Full-model and experimental hardware support | `backend/skins/aitk_full_profile.py` |
+| Quantization and offloading | `backend/skins/aitk_quantization_profile.py` |
+| Mask and preservation composition | `backend/skins/aitk_preservation_config.py` |
+| Caption workers and trigger behavior | `backend/skins/aitk_caption_config.py` |
+| Dataset loss weights and regularization | `backend/skins/aitk_regularization_config.py` |
+| Official edit compatibility | `backend/skins/aitk_edit_profile.py` |
+| Resume controls and held-out validation | `backend/skins/aitk_resume_config.py`, `backend/skins/aitk_validation_profile.py` |
+
+These boundaries do not change the serialized job or checkpoint format.
+A verified hardware or algorithm restriction is not a preset: preserve
+unsupported-profile errors until the broader profile is implemented and tested.
+When making a structural change, compare complete translated drafts,
+compatibility metadata and errors for existing jobs as well as new cases.
 
 ## Pick the nearest example
 
