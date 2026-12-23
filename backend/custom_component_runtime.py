@@ -171,3 +171,18 @@ def load_mask_provider(name,options):
         raise UnsupportedSettings(f"{name} must return a callable mask provider")
     _LOADED[("mask",name)]=spec["sha256"]
     return provider
+
+
+def load_callable_component(kind,name,options,export):
+    """Construct a selected, reviewed callable from its pinned local descriptor."""
+    module,spec=_implementation(kind,name,options,())
+    if module is None:
+        module=sys.modules[f"_thm_component_{kind}_{name}_{spec['sha256'][:12]}"]
+    builder=getattr(module,export,None)
+    if not callable(builder):
+        raise UnsupportedSettings(f"{name} must export {export}")
+    result=builder(**{k:v for k,v in options.items() if k!="component_sha256"})
+    if not callable(result):
+        raise UnsupportedSettings(f"{name} must return a callable {kind}")
+    _LOADED[(kind,name)]=spec["sha256"]
+    return result

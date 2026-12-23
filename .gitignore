@@ -40,3 +40,9 @@ kohaku_host_settings.json
 !/custom_components/planners/README.md
 /custom_components/masks/*
 !/custom_components/masks/README.md
+
+/custom_components/conditioning/*
+!/custom_components/conditioning/README.md
+
+/custom_components/updates/*
+!/custom_components/updates/README.md

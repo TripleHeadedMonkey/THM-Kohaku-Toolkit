@@ -182,6 +182,10 @@ export interface TrainConfig {
   noise_scheduler: string;
   timestep_type: string;
   timestep_component_params?: Record<string, unknown>;
+  conditioning_component?: string | null;
+  conditioning_component_params?: Record<string, unknown>;
+  update_component?: string | null;
+  update_component_params?: Record<string, unknown>;
   planner_component?: string | null;
   planner_component_params?: Record<string, unknown>;
   weighting_component?: string | null;

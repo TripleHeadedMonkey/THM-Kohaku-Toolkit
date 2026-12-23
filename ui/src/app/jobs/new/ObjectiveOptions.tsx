@@ -1,5 +1,6 @@
 import { Checkbox, FormGroup, NumberInput, SelectInput, TextInput } from '@/components/formInputs';
 import type { JobConfig } from '@/types';
+import DataComponentSelector from './DataComponentSelector';
 import { CustomComponentFields, isCustomComponent, useCustomComponents } from './CustomComponentOptions';
 
 type Props = {
@@ -13,6 +14,16 @@ export default function ObjectiveOptions({ process: mossProcess, setJobConfig, i
   const custom=useCustomComponents('loss',mossProcess.train.loss_type);
   return (
     <>
+      {isMoss && !officialMossEdit && <FormGroup label="Local conditioning and update hooks">
+        <DataComponentSelector kind="conditioning" label="Conditioning transform" selected={mossProcess.train.conditioning_component}
+          values={mossProcess.train.conditioning_component_params}
+          setSelected={(name,params)=>{setJobConfig(params,'config.process[0].train.conditioning_component_params');setJobConfig(name,'config.process[0].train.conditioning_component');}}
+          setField={(key,value)=>setJobConfig(value,`config.process[0].train.conditioning_component_params.${key}`)} />
+        <DataComponentSelector kind="update" label="Update loss transform" selected={mossProcess.train.update_component}
+          values={mossProcess.train.update_component_params}
+          setSelected={(name,params)=>{setJobConfig(params,'config.process[0].train.update_component_params');setJobConfig(name,'config.process[0].train.update_component');}}
+          setField={(key,value)=>setJobConfig(value,`config.process[0].train.update_component_params.${key}`)} />
+      </FormGroup>}
       <SelectInput
         label="Loss Type"
         className="pt-2"

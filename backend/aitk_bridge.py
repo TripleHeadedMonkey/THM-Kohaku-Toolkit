@@ -78,6 +78,7 @@ TRAIN_FIELDS = {'batch_size', 'bypass_guidance_embedding', 'steps', 'gradient_ac
                 'lr','unet_lr','text_encoder_lr', 'ema_config', 'eps', 'dtype', 'loss_type', 'max_grad_norm',
                 'loss_component_params','weighting_component','weighting_component_params',
                 'planner_component','planner_component_params',
+                'conditioning_component','conditioning_component_params','update_component','update_component_params',
                 'skip_first_sample', 'force_first_sample', 'disable_sampling',
                 'diff_output_preservation', 'diff_output_preservation_multiplier',
                 'diff_output_preservation_class', 'blank_prompt_preservation', 'blank_prompt_preservation_multiplier',
@@ -631,12 +632,19 @@ def inspect_job(job):
                 draft["CACHE_DIR"]=str(Path(draft["OUTPUT_DIR"])/draft["RUN_NAME"]/"cache")
             if draft.get("CAPTION_PRIORITY_SCHEDULE") or draft.get("GROUPED_CAPTION_VIEWS") or draft.get("KANDINSKY_UPSCALE"):
                 errors.append("Custom data components cannot yet be combined with grouped or priority captions or Kandinsky")
+        from custom_training_hooks import select_hooks
+        custom_hooks=select_hooks(raw_train,draft,training_features,errors,
+                                  ordinary=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile,
+                                  incompatible=bool(spatial or stepped_grid or noise_cfg or next_sample or cfg_train
+                                                    or loss_cap or sample_loss or dynamic_recovery))
+        if custom_hooks:
+            training_features['custom_training_hooks']=custom_hooks
         custom_opt=is_custom(draft.get('OPTIMIZER'))
         custom_schedule=is_custom((draft.get('SCHEDULE') or {}).get('mode'))
         custom_sampler=is_custom(raw_train.get("timestep_type"))
         custom_loss=is_custom(raw_train.get("loss_type"))
         custom_weighting=is_custom(raw_train.get("weighting_component"))
-        if custom_opt or custom_schedule or custom_sampler or custom_loss or custom_weighting or custom_data:
+        if custom_opt or custom_schedule or custom_sampler or custom_loss or custom_weighting or custom_data or custom_hooks:
             # v1 exposes ordinary native non-fused adapters; other runtime
             # profiles must be deliberately verified, not silently rewritten.
             if (arch not in ('moss_image','moss_image:base') or edit_mode or full_profile

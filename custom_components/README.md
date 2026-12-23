@@ -1,7 +1,7 @@
 # Local training components
 
 Place reviewed, trusted components in `optimizers/`, `schedulers/`,
-`timesteps/`, `weightings/`, `losses/`, `captions/`, `datasets/`, `planners/` or `masks/` here (one `custom_<id>` folder each). Each needs `component.json` and
+`timesteps/`, `weightings/`, `losses/`, `captions/`, `datasets/`, `planners/`, `masks/`, `conditioning/` or `updates/` here (one `custom_<id>` folder each). Each needs `component.json` and
 `implementation.py`. Refresh the editor to discover them. See
 [the extension guide](../docs/CUSTOM_COMPONENTS.md).
 

@@ -148,6 +148,8 @@ def runtime_hooks(entry, progress_store, settings, compat):
     # Install before invoking older _inputs wrappers so they see the lane-aware planner.
     yield regularization_lanes(entry, compat.get('regularization_lanes'),
                               compat.get('periodic_preview_start',0))
+    from custom_training_hooks import training_hooks
+    yield training_hooks(compat.get('custom_training_hooks'))
     yield dataset_network_scale(
         entry,
         compat.get('dataset_network_scales'),

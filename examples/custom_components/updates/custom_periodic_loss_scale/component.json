@@ -1,0 +1,23 @@
+{
+  "api": 1,
+  "name": "custom_periodic_loss_scale",
+  "kind": "update",
+  "label": "Periodic loss scale",
+  "description": "Scale the normalized loss at selected completed-update indices, without changing targets.",
+  "fields": {
+    "period": {
+      "type": "integer",
+      "label": "Every N updates",
+      "default": 2,
+      "min": 1,
+      "max": 100000
+    },
+    "coefficient": {
+      "type": "number",
+      "label": "Loss coefficient",
+      "default": 0.5,
+      "min": -1,
+      "max": 2
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Checkbox, FormGroup, NumberInput, SelectInput, TextInput } from '@/components/formInputs';
 
 type Field = { type: 'number' | 'integer' | 'boolean' | 'choice' | 'text'; label: string; default: number | string | boolean; min?: number; max?: number; choices?: string[] };
-export type CustomComponent = { name: string; kind: 'optimizer' | 'scheduler' | 'timestep' | 'weighting' | 'loss' | 'caption' | 'dataset' | 'planner' | 'mask'; label: string; description?: string; fields: Record<string, Field>; sha256: string };
+export type CustomComponent = { name: string; kind: 'optimizer' | 'scheduler' | 'timestep' | 'weighting' | 'loss' | 'caption' | 'dataset' | 'planner' | 'mask' | 'conditioning' | 'update'; label: string; description?: string; fields: Record<string, Field>; sha256: string };
 type Catalog = { components: CustomComponent[]; errors: string[] };
 export const isCustomComponent = (name: unknown): name is string => typeof name === 'string' && name.startsWith('custom_');
 

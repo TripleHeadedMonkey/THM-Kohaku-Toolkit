@@ -102,6 +102,9 @@ class KohakuMossEngine:
         raw_settings = request.get('settings') or {}
         try:
             require_native(raw_settings)
+            if compat.get('custom_training_hooks'):
+                from custom_training_hooks import load_hooks
+                load_hooks(compat['custom_training_hooks'])
             if compat.get('reviewed_caption_cuts'):
                 from caption_cuts import load
                 load(compat['reviewed_caption_cuts'])

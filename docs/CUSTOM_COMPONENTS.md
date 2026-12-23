@@ -23,7 +23,7 @@ built-in algorithm into a plugin.
 1. Install or obtain the implementation you want to adapt. Review it and its
    dependencies; executable Python has the privileges of your account.
 2. In the Toolkit checkout, copy one of the [example folders](../examples/custom_components/)
-   into the corresponding folder under `custom_components/` (optimizers, schedulers, timesteps, weightings, losses, captions, datasets, planners, or masks).
+   into the corresponding folder under `custom_components/` (optimizers, schedulers, timesteps, weightings, losses, captions, datasets, planners, masks, conditioning, or updates).
    Each component is a folder named `custom_<id>`, containing just
    `component.json` and `implementation.py`. You can set the host environment
    variable `KOHAKU_CUSTOM_COMPONENTS` to an absolute alternative root.
@@ -58,7 +58,7 @@ Example optimizer descriptor:
 }
 ```
 
-The folder and name must match. Kinds are `optimizer`, `scheduler`, `timestep`, `weighting`, `loss`, `caption`, `dataset`, `planner`, and `mask`.
+The folder and name must match. Kinds are `optimizer`, `scheduler`, `timestep`, `weighting`, `loss`, `caption`, `dataset`, `planner`, `mask`, `conditioning`, and `update`.
 `state_bytes` is the optimizer-state byte estimate per trainable parameter;
 schedulers omit it. A parameter has a label, type (`boolean`, `integer`,
 `number`, `text` or `choice`) and default, with optional numeric `min`/`max`
@@ -255,3 +255,48 @@ paused after the first checkpoint, matched the generated mask after resume,
 completed all remaining updates, and exported the adapter.
 The CPU test also verifies unchanged mask cache reuse and rejects a changed
 source caption on resume.
+
+## Conditioning and training-step loss extensions
+
+Two independent controls under **Local conditioning and update hooks** are
+discoverable through the same manifest and version contract. They are optional.
+
+- Conditioning: in conditioning/custom_<id>, export
+  build_conditioning(**options), returning a callable (text, completed_step) ->
+  text. The native trainer supplies the positive embedding after noise preparation
+  and before prediction. A copy is passed so cached caption tensors are not
+  modified. Return the same shape, dtype and device. See the
+  [native contrast curve example](../examples/custom_components/conditioning/custom_native_contrast/implementation.py).
+  It wraps Kohaku's existing conditioning operation and ContrastSchedule.
+- Update: in updates/custom_<id>, export build_update_hook(**options), returning
+  a callable (loss, completed_step) -> loss. The loss is an already-normalized,
+  differentiable scalar, before backward. Preserve device, dtype, shape and
+  the gradient graph. See the [periodic scale example](../examples/custom_components/updates/custom_periodic_loss_scale/implementation.py).
+  A coefficient below zero reverses the selected loss gradient; this is not
+  the same as Signed Loss target replay.
+
+The trainer owns step sequencing, RNG, backward, optimizer and checkpointing.
+The supplied completed_step is the persisted zero-based update counter, not
+a process-local counter. Components must be deterministic functions of their
+arguments and manifest options; do not use random side effects, hidden state,
+or modify the input in place. The runtime checks tensor compatibility and
+finite values, and restores native methods on exit even after an exception.
+Strict checkpoint fingerprints include the component code and its settings.
+Do not change them when resuming.
+
+API 1 tests these hooks with ordinary BF16 MOSS Base adapter training,
+batch and accumulation one. Extra objectives, fused updates, grouped caption
+views, built-in contrast, Signed Loss target replay and Subject Boost are
+separate paths, not silently combined. Their existing user settings and
+implementations remain unchanged. A future target-preparation or multi-pass
+extension needs an explicit compatible lifecycle rather than a hook that
+replaces the whole trainer.
+
+### Verified conditioning/update pair
+
+A three-update 256px Base LoRA job on RTX 3090 selected both example hooks
+through the real queue, paused after update one and resumed. Logs confirmed
+both hooks received completed-step indices 0, 1 and 2, and the adapter exported.
+CPU checks verified the native curve, gradient scaling, independent selection,
+restoration on exception and changed-code rejection. Existing job translations
+matched the previous release across 3,360 configurations.

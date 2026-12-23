@@ -33,7 +33,7 @@ def main():
             assert {(s["kind"],s["name"]) for s in result["components"]}=={
                 ("optimizer","custom_native_adamw"),("scheduler","custom_linear"),
                 ("timestep","custom_native_uniform"),("weighting","custom_sigma_blend"),("loss","custom_native_huber"),
-                ("caption","custom_caption_prefix"),("dataset","custom_folder_scope"),("planner","custom_native_crop"),("mask","custom_alpha_provider")}
+                ("caption","custom_caption_prefix"),("dataset","custom_folder_scope"),("planner","custom_native_crop"),("mask","custom_alpha_provider"),("conditioning","custom_native_contrast"),("update","custom_periodic_loss_scale")}
             assert_rejected(lambda: read_component("optimizer","../not_allowed"))
             assert_rejected(lambda: custom_settings("optimizer","custom_native_adamw",{"amsgrad":1}))
             assert_rejected(lambda: custom_settings("scheduler","custom_linear",{"start_factor":2}))
@@ -187,6 +187,55 @@ def main():
             else:
                 raise AssertionError("changed mask source accepted on resume")
             print("Native mask cache, skipped mask and changed-source resume rejection passed")
+            from custom_training_hooks import load_hooks, training_hooks
+            from kohakumoss.training.step import TrainStep, Prepared, comfy_positive_conditioning
+            from kohakumoss.types.step import StepOut
+            from dataclasses import replace
+            hjob=copy.deepcopy(job)
+            hproc=hjob["config"]["process"][0]
+            hproc["datasets"]=[{"folder_path":str(mask_images),"caption_ext":"txt","resolution":[256]}]
+            hproc["train"]={**basic,"dtype":"bf16","disable_sampling":True}
+            for kind,name in (("conditioning","custom_native_contrast"),("update","custom_periodic_loss_scale")):
+                one=copy.deepcopy(hjob)
+                one["config"]["process"][0]["train"][kind+"_component"]=name
+                plan=inspect_job(one)
+                assert plan["ready"],plan["errors"]
+                assert set(plan["compat"]["custom_training_hooks"])=={kind}
+            hproc["train"].update(conditioning_component="custom_native_contrast",update_component="custom_periodic_loss_scale")
+            plan=inspect_job(hjob)
+            assert plan["ready"],plan["errors"]
+            assert plan["compat"]["strict_resume_recipe"]
+            specs=plan["compat"]["custom_training_hooks"]
+            funcs=load_hooks(specs)
+            x=torch.tensor([[-2.,1.,.5]])
+            assert torch.equal(funcs["conditioning"](x,0),comfy_positive_conditioning(x,1.25,.5))
+            assert torch.equal(funcs["conditioning"](x,2),comfy_positive_conditioning(x,1.0,.5))
+            assert torch.equal(funcs["conditioning"](x,2),load_hooks(specs)["conditioning"](x,2))
+            z=torch.tensor(2.,requires_grad=True)
+            out=funcs["update"](z.square(),0)
+            out.backward()
+            assert z.grad.item()==2.
+            assert funcs["update"](z.square(),1).item()==4.
+            noise=TrainStep.noise
+            call=TrainStep.__call__
+            with training_hooks(specs):
+                assert TrainStep.noise is not noise and TrainStep.__call__ is not call
+            assert TrainStep.noise is noise and TrainStep.__call__ is call
+            try:
+                with training_hooks(specs):
+                    raise RuntimeError("stop")
+            except RuntimeError:
+                pass
+            assert TrainStep.noise is noise and TrainStep.__call__ is call
+            disallowed=copy.deepcopy(hjob)
+            disallowed["config"]["process"][0]["train"]["gradient_accumulation"]=2
+            assert not inspect_job(disallowed)["ready"]
+            hook_src=root/"conditioning"/"custom_native_contrast"/"implementation.py"
+            orig=hook_src.read_bytes()
+            hook_src.write_bytes(orig+b"\n# changed\n")
+            assert_rejected(lambda:load_hooks(specs))
+            hook_src.write_bytes(orig)
+            print("Independent conditioning/update contracts, native curve, gradient and scope restoration passed")
             from skins.resume_recipe import resume_recipe
             fingerprint=resume_recipe(settings,{})
             src.write_bytes(src.read_bytes()+b"# edited\n")

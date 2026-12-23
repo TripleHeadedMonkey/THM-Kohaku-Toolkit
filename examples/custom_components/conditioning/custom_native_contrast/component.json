@@ -1,0 +1,23 @@
+{
+  "api": 1,
+  "name": "custom_native_contrast",
+  "kind": "conditioning",
+  "label": "Native conditioning curve",
+  "description": "Apply the native Kohaku positive-conditioning curve with a deterministic fade.",
+  "fields": {
+    "initial_strength": {
+      "type": "number",
+      "label": "Initial contrast",
+      "default": 1.25,
+      "min": 0,
+      "max": 3
+    },
+    "fade_updates": {
+      "type": "integer",
+      "label": "Fade by completed update",
+      "default": 2,
+      "min": 1,
+      "max": 100000
+    }
+  }
+}
