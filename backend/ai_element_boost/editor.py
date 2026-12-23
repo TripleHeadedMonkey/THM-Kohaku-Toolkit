@@ -93,6 +93,9 @@ with torch.inference_mode():
                 owner=node["anchor"]
                 what=("only the complete visible person "+owner+", with their own hair, skin and clothing. Keep fingers that belong to them. Remove the other person, furniture, window, table, and background."
                       if node["kind"]=="character" else "only the visible facial skin, eye, eyebrow, nose, lips and chin of the single face in the centre of this close-up. Remove hair, neck, upper body, hands, the other person and all scenery. This is a face-only profile, not a portrait with hair.")
+                if settings.get("subject_boost_mode")=="named" and node["kind"]=="character":
+                    what=("only the single whole visible subject "+owner+". Keep that target's own visible anatomy and clothing if present, including wings, tails, tentacles, or other nonhuman features. "
+                          "Remove all other creatures, people, unrelated objects and background.")
                 prompt="This is an RGBA image with transparency. From <image1>, keep "+what+" Preserve actual silhouette and all visible occlusion boundaries, do not draw hidden areas. Keep it in exactly the original place and preserve the whole image canvas. Output a transparent alpha background."
                 positive,negative,latent=TextEncodeQwenImage21.execute(clip,prompt,"",vae=vae,resolution=0,images={"image_1":data}).result
                 sample=latent["samples"]
@@ -160,6 +163,10 @@ with torch.inference_mode():
                        "Keep that individual's visible hair, body, clothes, hands and legs only. "
                        "If someone is touching or partly in front of that individual, follow the visible edges between their clothes and limbs; never keep the other person's body, arms, head, or clothing. "
                        "Preserve original pose and pixels, keep the original canvas and don't fill occluded parts. Everything else including any lavender markings should be completely transparent.")
+                    if settings.get("subject_boost_mode")=="named":
+                        q=("Make one transparent cutout from <image1>. Keep exactly the whole visible subject matching this locator: "+n["anchor"]+". "
+                           "Keep its own visible body, including nonhuman features, but no other creature, person, or background. "
+                           "Preserve the visible boundaries, original pixels, pose and canvas. Do not fill occluded parts. Everything else including lavender markings is transparent.")
                     torch.cuda.synchronize();tick=time.perf_counter()
                     a2=render(data,q,work.size)
                     out=Image.new("L",src.size)

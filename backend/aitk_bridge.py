@@ -687,7 +687,7 @@ def inspect_job(job):
         for d in datasets:
             for key in sorted(set(d) - {'folder_path', 'dataset_path','caption_type','batch_size','type','cache_text_embeddings',
                                        'resolution', 'caption_ext', 'flip_x', 'flip_y', 'flip_captions', 'caption_upside_down', 'buckets','bucket_tolerance','random_crop','random_scale','scale',
-                                       'is_reg', 'prior_reg', 'mask_path', 'kohaku_qwen_mask_cache', 'kohaku_qwen_mask_floor', 'controls', 'default_caption', 'trigger_word',
+                                       'is_reg', 'prior_reg', 'mask_path', 'kohaku_qwen_mask_cache', 'kohaku_qwen_mask_floor', 'kohaku_subject_boost', 'kohaku_subject_boost_strength', 'controls', 'default_caption', 'trigger_word',
                                        'control_path','control_path_1','control_path_2','control_path_3',
                                        'control_from_same_folder','num_controls_from_same_folder','control_transparent_color',
                                        'full_size_control_images',
@@ -1988,7 +1988,22 @@ def inspect_job(job):
         detector_root = process.get('kohaku_options', {}).get('ELEMENT_BOOST_MODEL_ROOT', '')
         if not isinstance(detector_root, str):
             errors.append('Element Boost model root must be a path')
-        return {'draft': draft, 'compat': {'preserve_dropped_trigger': trigger if preserve_active else '', 'adapter_export_dtype':save_dtype,
+        from subject_boost_job import job_policy
+        subject_boost = None
+        try:
+            if any(d.get('kohaku_subject_boost') is True for d in datasets):
+                # The trainer's stock defaults otherwise use workers and offline text.
+                draft.setdefault('NUM_WORKERS', 0)
+                draft.setdefault('TEXT_CACHE', 'online')
+                if unload_text:
+                    raise ValueError('Subject Boost requires the frozen text encoder to stay loaded.')
+            subject_boost = job_policy(datasets, draft, base=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile,
+                                       external_masks=external_masks_active)
+            if subject_boost:
+                exact_resume = True
+        except ValueError as exc:
+            errors.append(str(exc))
+        return {'draft': draft, 'compat': {**({'subject_boost':subject_boost} if subject_boost else {}), 'preserve_dropped_trigger': trigger if preserve_active else '', 'adapter_export_dtype':save_dtype,
                                             **({'dataset_preserve_triggers':per_dataset_preservation} if per_dataset_preservation is not None else {}),
                                             **({'adapter_export_style':save_style} if save_style else {}),
                                             'per_example_loss':sample_loss,

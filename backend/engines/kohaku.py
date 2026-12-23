@@ -95,7 +95,15 @@ class KohakuMossEngine:
         raw_settings = request.get('settings') or {}
         try:
             require_native(raw_settings)
-        except ValueError as exc:
+            if compat.get('subject_boost'):
+                from engines.accelerator_location import visible_worker_device
+                from subject_boost_job import eligible_images, host_models
+                if eligible_images(compat['subject_boost']):
+                    kind, gpu = visible_worker_device(raw_settings.get('DEVICES', [0]))
+                    if kind != 'cuda' or gpu != 0:
+                        raise ValueError('Subject Boost preview requires CUDA device 0 for mask preparation.')
+                    host_models()
+        except (ValueError, OSError, RuntimeError) as exc:
             return {'ok': False, 'errors': [str(exc)]}
         problems = self.caption_policy_problems(compat)
         if problems:
@@ -149,6 +157,12 @@ class KohakuMossEngine:
             raise ValueError('A progress store is required to execute a job')
         from engines.aitk_asset_resolver import resolve_assets
         compat = request.get('compat', {})
+        if compat.get('subject_boost'):
+            from subject_boost_job import eligible_images, host_models
+            if eligible_images(compat['subject_boost']):
+                if kind != 'cuda' or selected_gpu != 0:
+                    raise ValueError('Subject Boost preview currently requires CUDA device 0 for mask preparation.')
+                host_models()
         from engines.moss_starter_assets import asset_plan, download_assets
         problems = self.caption_policy_problems(compat)
         if problems:
@@ -200,8 +214,20 @@ class KohakuMossEngine:
             hooks = progress_hook(entry, self.progress_store, resumable=False)
         else:
             hooks = runtime_compatibility(entry, self.progress_store, settings, compat)
+        region_hook = nullcontext()
+        if compat.get('subject_boost'):
+            from subject_boost_job import prepare
+            from subject_boost_runtime import load_subject_boost_manifest, subject_boost_context
+            policy = compat['subject_boost']
+            mask_manifest = prepare(policy, settings['OUTPUT_DIR'], self.progress_store)
+            if mask_manifest is not None:
+                masks, _ = load_subject_boost_manifest(mask_manifest, policy['dataset'])
+                if not any(masks.values()):
+                    raise ValueError('Subject Boost was requested but no named region passed the mask review. '
+                                     'Review the masks before retrying; ordinary training was not started.')
+                region_hook = subject_boost_context(mask_manifest, policy['dataset'], strength=policy['strength'])
         try:
-            with (arc_full_runtime(settings, audit_smoke=arc_smoke) if arc_full else nullcontext()), hooks:
+            with (arc_full_runtime(settings, audit_smoke=arc_smoke) if arc_full else nullcontext()), hooks, region_hook:
                 entry.run(g)
         except JobStopped as exc:
             raise RequestedStop(exc.checkpoint) from exc

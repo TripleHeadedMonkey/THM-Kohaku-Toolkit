@@ -101,6 +101,8 @@ export interface DatasetConfig {
   mask_path: string | null;
   kohaku_qwen_mask_cache?: string;
   kohaku_qwen_mask_floor?: number;
+  kohaku_subject_boost?: boolean;
+  kohaku_subject_boost_strength?: number;
   mask_min_value: number;
   invert_mask?: boolean;
   kohaku_aitk_mask_blur?: boolean;

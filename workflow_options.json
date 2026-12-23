@@ -167,11 +167,11 @@
       {
         "id": "preview",
         "label": "Review the named whole subject",
-        "effect": "Match exact caption identity to a reviewed whole-subject mask.",
+        "effect": "Prepare and validate whole-subject masks from verified names before training.",
         "time": "Mask preparation and review add time.",
         "tradeoff": "Unclear identity or masks are skipped; not face-only.",
-        "needs": "Local Character Boost pilot and reviewed masks.",
-        "status": "pilot"
+        "needs": "Configured local vision and mask editor models plus the pinned trainer.",
+        "status": "experimental"
       },
       {
         "id": "off",

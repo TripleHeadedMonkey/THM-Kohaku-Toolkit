@@ -72,7 +72,9 @@ Try `python -B kohaku_workflows.py guide` for the local text menu. **Simple** re
 
 Manual controls and local execution are first-class. Agent control uses the same settings and validation rather than replacing the UI. No specific model or hosted service is required for the shipped local workflows.
 
-[Subject Boost](.agents/skills/kohaku-subject-boost/SKILL.md) uses a name for the whole subject. [Face Boost](.agents/skills/kohaku-face-boost/SKILL.md) uses a description for the face region only. Their skills are included here; they distinguish available local mask tools and pilots from training modes that aren't in the release.
+Desktop ChatGPT or another authorized agent can guide the workflow, explain trade-offs and run the same local commands a person would. Local models remain the default for unattended processing and a fallback without an agent. Judge release readiness by whether the workflow is repeatable, rejects bad inputs and verifies the result; report local model quality separately. An agent may help prepare reviewed captions or regions, but those inputs must pass the same checks. Nothing in this workflow automatically sends datasets to a hosted service.
+
+[Subject Boost](.agents/skills/kohaku-subject-boost/SKILL.md) uses a name for the whole subject. [Face Boost](.agents/skills/kohaku-face-boost/SKILL.md) uses a description for the face region only. The [Subject Boost setup](docs/SUBJECT_BOOST.md) explains the local models and supported job profiles. The [signed-loss CLI](docs/SIGNED_SUBJECT_BOOST.md) provides the plan command, automatic preparation, and guarded checkpoint continuation. Face-description training is still a separate pilot.
 
 ## Documentation
 
