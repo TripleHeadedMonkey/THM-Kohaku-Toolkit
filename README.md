@@ -2,7 +2,7 @@
 
 **Built by hands-on trainers and AI agents, for both.** THM Kohaku Toolkit is a local training interface for MOSS-Image, powered by KohakuMossTrainer. Build a job by hand, ask an agent to help with the tricky parts, or switch between the two. Both use the same controls, validation and queue. No agent or hosted service is required.
 
-The Toolkit runs MOSS-Image today. The training ideas it explores are model-agnostic within image diffusion: when to emphasize a caption, where to apply a loss, and how to adjust conditioning over a run. MOSS-Image is the testbed, not a claim of support for other models.
+The Toolkit runs MOSS-Image today. The methods it explores, such as caption weighting, regional loss, and conditioning schedules, are model-agnostic ideas for image diffusion training. The settings are not. What a model learned during pretraining can affect how quickly and strongly it responds, so timing, strength, and training duration need tuning for each model. MOSS-Image is the testbed, not a claim of support for other models.
 
 ## What makes it different
 
