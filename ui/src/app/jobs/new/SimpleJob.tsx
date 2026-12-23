@@ -21,6 +21,7 @@ import { handleModelArchChange } from './utils';
 import { IoFlaskSharp } from 'react-icons/io5';
 import KohakuOptions from './KohakuOptions';
 import ScheduledUpdateOptions from './ScheduledUpdateOptions';
+import SubjectBoostOptions from './SubjectBoostOptions';
 import tested from '../../../../../backend/signed_subject_preset.json';
 import ResumeLearningRateField from './ResumeLearningRateField';
 import ResumeTrainingControls from './ResumeTrainingControls';
@@ -1465,28 +1466,7 @@ export default function SimpleJob({
                     </div>
                   )}
                   {isMoss && !officialMossEdit && jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING !== true && (
-                    <fieldset className="mb-4 rounded border border-gray-600 p-3">
-                      <legend className="px-1 text-sm font-medium">Subject Boost (preview)</legend>
-                      <Checkbox label="Automatically boost named subjects"
-                        checked={dataset.kohaku_subject_boost ?? false}
-                        onChange={value => setJobConfig(value, `config.process[0].datasets[${i}].kohaku_subject_boost`)} />
-                      <p className="text-xs text-gray-400">
-                        Finds named subjects and prepares masks with configured local models before training.
-                        Unnamed or uncertain subjects skip the regional boost; the original image still trains normally.
-                        This is not Face Boost or a prepared AI Element Boost cache.
-                      </p>
-                      <button type="button" className="rounded border border-gray-500 px-3 py-1 text-sm hover:bg-gray-700"
-                        onClick={() => setJobConfig({
-                          ...dataset, kohaku_subject_boost: true,
-                          kohaku_subject_boost_strength: tested.subject_boost.strength,
-                        }, 'config.process[0].datasets[' + i + ']')}>
-                        Apply tested Subject Boost preset
-                      </button>
-                      {dataset.kohaku_subject_boost && <NumberInput label="Extra subject-region loss weight"
-                        value={dataset.kohaku_subject_boost_strength ?? 0.25}
-                        min={0.01} max={1}
-                        onChange={value => setJobConfig(value ?? 0.25, `config.process[0].datasets[${i}].kohaku_subject_boost_strength`)} />}
-                    </fieldset>
+                    <SubjectBoostOptions dataset={dataset} index={i} set={setJobConfig} />
                   )}
                   {isMoss && !officialMossEdit && jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING !== true && (
                     <fieldset className="mb-4 rounded border border-gray-600 p-3">

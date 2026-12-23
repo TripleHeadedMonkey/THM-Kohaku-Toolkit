@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 from threading import Lock
 
+from feature_presets import SUBJECT_BOOST_STRENGTH
+
 FORMAT = "thm-named-subject-boost-v1"
 _ACTIVE = Lock()
 _EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".jxl", ".avif"}
@@ -240,7 +242,7 @@ def _regional_loss(pred, target, mask, weights, strength):
 
 
 @contextmanager
-def subject_boost_context(manifest_path, dataset_path, strength=0.25):
+def subject_boost_context(manifest_path, dataset_path, strength=SUBJECT_BOOST_STRENGTH):
     """Temporarily integrate validated regions into the native trainer's deferred loss loop."""
     if (isinstance(strength, bool) or not isinstance(strength, (int, float))
             or not math.isfinite(strength) or not 0 < strength <= 1):

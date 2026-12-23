@@ -167,6 +167,52 @@ class RendererRegistryTests(unittest.TestCase):
         self.assertIn("aitk_linear", TIMESTEPS.names())
 
 
+class SharedPresetTests(unittest.TestCase):
+    def test_worker_defaults_and_returned_presets_are_independent(self):
+        from feature_presets import tested_preset
+        from inspect import signature
+        from prepare_signed_targets import render_bank
+        from run_signed_subject_boost import run
+        from subject_boost_runtime import subject_boost_context
+
+        signed = tested_preset("signed_loss")
+        strength = tested_preset("subject_boost")["strength"]
+        self.assertEqual(signature(run).parameters["coefficient"].default, signed["coefficient"])
+        self.assertEqual(signature(render_bank).parameters["coefficient"].default, signed["coefficient"])
+        self.assertEqual(signature(run).parameters["mask_strength"].default, strength)
+        self.assertEqual(signature(subject_boost_context).parameters["strength"].default, strength)
+        signed["target_skip_layers"].append(99)
+        self.assertNotIn(99, tested_preset("signed_loss")["target_skip_layers"])
+
+    def test_deliberate_overlap_uses_name_only_for_the_frozen_target(self):
+        from plan_signed_subject_boost import build_slots
+        from run_signed_subject_boost import expected_slots
+
+        bank = {"img": {"master": "A creature in moonlight.", "name": "/@yig/"}}
+        slots = build_slots(["img"] * 3, bank, names=1, signed=1, overlap=1, seed=0)
+        _, target = next(iter(expected_slots(bank, slots).items()))
+        self.assertEqual((target.kind, target.caption), ("name", "/@yig/"))
+
+
+class HostStoragePolicyTests(unittest.TestCase):
+    def test_host_can_raise_reserves_but_jobs_cannot_lower_the_safety_floor(self):
+        from engines.storage_policy import require_free_space, reserve_gib
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            settings = root / "host.json"
+            self.assertEqual(reserve_gib("scheduled_training", settings_file=settings), 20)
+            settings.write_text('{"storage_reserve_gib":{"scheduled_training":24}}', encoding="utf-8")
+            self.assertEqual(reserve_gib("scheduled_training", settings_file=settings), 24)
+            self.assertEqual(reserve_gib("signed_target_workspace", settings_file=settings), 10)
+            with patch("engines.storage_policy.disk_usage", return_value=SimpleNamespace(free=23*2**30)):
+                with self.assertRaisesRegex(ValueError, "24 GiB"):
+                    require_free_space(root, "scheduled_training", settings_file=settings)
+            settings.write_text('{"storage_reserve_gib":{"scheduled_training":1}}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "20 GiB"):
+                reserve_gib("scheduled_training", settings_file=settings)
+
+
 class ReviewedCutsTests(unittest.TestCase):
     def test_reviewed_cuts_work_without_signed_or_name_only(self):
         from caption_cuts import fingerprint, load, policy, use_cuts

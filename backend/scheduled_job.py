@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 from types import SimpleNamespace
 
+from feature_presets import SIGNED_COEFFICIENT, SIGNED_TARGET_WIDTH, SIGNED_TARGET_SEED, SUBJECT_BOOST_STRENGTH
 from run_signed_subject_boost import execute, guard_run_directory, preflight, read
 from scheduled_features import target_sampling, update_counts, update_options
 
@@ -139,8 +140,8 @@ def run_job(g, options, progress, *, region=None, mask_manifest=None, reviewed_c
         prepare_targets=target.parent if counts.signed and not resuming else None,
         render_config=render_config,
         mask_manifest=mask_manifest, prepare_masks=None,
-        coefficient=neg.get("coefficient", -.5), target_width=neg.get("target_width", 768),
-        target_seed=neg.get("target_seed", 84600), native_priority=native_priority,
-        mask_strength=region["strength"] if region and mask_manifest else .25,
+        coefficient=neg.get("coefficient", SIGNED_COEFFICIENT), target_width=neg.get("target_width", SIGNED_TARGET_WIDTH),
+        target_seed=neg.get("target_seed", SIGNED_TARGET_SEED), native_priority=native_priority,
+        mask_strength=region["strength"] if region and mask_manifest else SUBJECT_BOOST_STRENGTH,
         start=True, claimed_job=True,
     ), progress=progress)

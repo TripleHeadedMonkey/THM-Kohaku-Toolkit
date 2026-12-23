@@ -4,11 +4,12 @@ import hashlib
 import json
 import math
 from pathlib import Path
-import shutil
 from tempfile import NamedTemporaryFile
 from time import monotonic
 from uuid import uuid4
 
+from engines.storage_policy import require_free_space
+from feature_presets import SIGNED_COEFFICIENT
 from signed_target_manifest import caption_digest, load_signed_targets
 from run_signed_subject_boost import read, sha, expected_slots
 
@@ -50,7 +51,7 @@ def _atomic(path, value, *, png=False):
         name.unlink(missing_ok=True)
 
 
-def _bank(base, receipts, coefficient=-.5):
+def _bank(base, receipts, coefficient=SIGNED_COEFFICIENT):
     by_key = {row["key"]: row for row in receipts}
     rows = []
     for step, key in base["by_update"].items():
@@ -77,14 +78,13 @@ def compatible_target_bank(previous, base, original_config_digest):
     )
 
 
-def render_bank(config, slots, plan_path, config_path, output, width, seed, coefficient=-.5):
+def render_bank(config, slots, plan_path, config_path, output, width, seed, coefficient=SIGNED_COEFFICIENT):
     from PIL import Image
     if type(coefficient) not in (int,float) or not math.isfinite(coefficient) or not -1 <= coefficient < 0:
         raise ValueError("Signed Loss coefficient must be at least -1 and below 0")
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    if shutil.disk_usage(output).free < 10*2**30:
-        raise ValueError("At least 10 GiB free is required in the target workspace")
+    require_free_space(output,"signed_target_workspace")
     if config.get("VARIANT","base") != "base" or config.get("EDIT_TRAINING") or config.get("EDIT_SAMPLE_IMAGES"):
         raise ValueError("Signed target generation requires plain MOSS Base without references")
     wanted, updates = target_inventory(slots,width,seed)
@@ -155,8 +155,7 @@ def render_bank(config, slots, plan_path, config_path, output, width, seed, coef
                 key=spec["key"]
                 if key in receipts:
                     continue
-                if shutil.disk_usage(output).free < 2*2**30:
-                    raise ValueError("Disk protection stopped target rendering")
+                require_free_space(output,"signed_target_rendering")
                 started=monotonic()
                 with torch.no_grad():
                     images=render(**dict(opts,prompts=[spec["prompt"]],seeds=[spec["seed"]]))
@@ -192,7 +191,7 @@ def main():
     for name in ("config","plan","caption-bank","output"):
         p.add_argument("--"+name,required=True,type=Path)
     p.add_argument("--width",required=True,type=int)
-    p.add_argument("--coefficient",type=float,default=-.5)
+    p.add_argument("--coefficient",type=float,default=SIGNED_COEFFICIENT)
     p.add_argument("--seed",required=True,type=int)
     a=p.parse_args()
     cfg,plan=read(a.config),read(a.plan)

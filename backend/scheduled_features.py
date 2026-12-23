@@ -1,8 +1,7 @@
 """Validation and composition of independently selected update features."""
 from dataclasses import dataclass
-import json
 import math
-from pathlib import Path
+from feature_presets import tested_preset
 
 
 def _fraction(value, name, *, zero=False):
@@ -14,7 +13,7 @@ def _fraction(value, name, *, zero=False):
 def _options(raw, section):
     if raw is None:
         return None
-    defaults = json.loads(Path(__file__).with_name("signed_subject_preset.json").read_text(encoding="utf-8"))[section]
+    defaults = tested_preset(section)
     if not isinstance(raw, dict) or type(raw.get("enabled", False)) is not bool:
         raise ValueError(f"{section} must be an object with a boolean enabled setting.")
     unknown = raw.keys() - (defaults.keys() | {"enabled"})

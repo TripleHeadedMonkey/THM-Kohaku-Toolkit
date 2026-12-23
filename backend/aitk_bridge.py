@@ -1931,55 +1931,18 @@ def inspect_job(job):
         detector_root = process.get('kohaku_options', {}).get('ELEMENT_BOOST_MODEL_ROOT', '')
         if not isinstance(detector_root, str):
             errors.append('Element Boost model root must be a path')
-        from subject_boost_job import job_policy
-        subject_boost = None
-        try:
-            if any(d.get('kohaku_subject_boost') is True for d in datasets):
-                # The trainer's stock defaults otherwise use workers and offline text.
-                draft.setdefault('NUM_WORKERS', 0)
-                draft.setdefault('TEXT_CACHE', 'online')
-                if unload_text:
-                    raise ValueError('Subject Boost requires the frozen text encoder to stay loaded.')
-            subject_boost = job_policy(datasets, draft, base=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile,
-                                       external_masks=external_masks_active)
-            if subject_boost:
-                exact_resume = True
-        except ValueError as exc:
-            errors.append(str(exc))
-        from scheduled_job import policy as scheduled_policy
-        scheduled = None
-        try:
-            scheduled = scheduled_policy(process, draft,
-                                         base=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile,
-                                         external_masks=external_masks_active)
-            if scheduled:
-                exact_resume = True
-                if unload_text or resume_controls or resume_rate is not None or init_lora:
-                    raise ValueError('Scheduled updates require exact resume and an online frozen encoder.')
-                draft.setdefault('NUM_WORKERS', 0)
-                draft.setdefault('TEXT_CACHE', 'online')
-                if draft.get('OUTPUT_DIR') and draft.get('RUN_NAME') and draft.get('TEXT_CACHE') == 'online':
-                    draft.setdefault('CACHE_DIR', str(Path(draft['OUTPUT_DIR']) / draft['RUN_NAME'] / 'cache'))
-        except ValueError as exc:
-            errors.append(str(exc))
-        from caption_cuts import policy as caption_cuts_policy
-        caption_cuts = None
-        try:
-            caption_cuts = caption_cuts_policy(process.get('kohaku_caption_cuts_folder'), draft,
-                                              base=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile)
-            if caption_cuts:
-                draft.setdefault('NUM_WORKERS', 0)
-                draft.setdefault('TEXT_CACHE', 'online')
-                if draft.get('OUTPUT_DIR') and draft.get('RUN_NAME'):
-                    draft.setdefault('CACHE_DIR', str(Path(draft['OUTPUT_DIR']) / draft['RUN_NAME'] / 'cache'))
-                exact_resume = True
-                if unload_text or priority_dataset_triggers or trigger:
-                    raise ValueError('Reviewed caption cuts need online text and no automatically added caption trigger.')
-        except ValueError as exc:
-            errors.append(str(exc))
-        return {'draft': draft, 'compat': {**({'scheduled_updates':scheduled} if scheduled else {}),
-                                            **({'reviewed_caption_cuts':caption_cuts} if caption_cuts else {}),
-                                            **({'subject_boost':subject_boost} if subject_boost else {}), 'preserve_dropped_trigger': trigger if preserve_active else '', 'adapter_export_dtype':save_dtype,
+        from training_feature_policies import compose_training_policies
+        training_features, feature_exact_resume, feature_errors = compose_training_policies(
+            process, datasets, draft,
+            base=arch in ('moss_image', 'moss_image:base') and not edit_mode and not full_profile,
+            external_masks=external_masks_active,
+            unload_text=unload_text,
+            alternate_resume=bool(resume_controls or resume_rate is not None or init_lora),
+            trigger=trigger, priority_dataset_triggers=priority_dataset_triggers,
+        )
+        exact_resume = exact_resume or feature_exact_resume
+        errors.extend(feature_errors)
+        return {'draft': draft, 'compat': {**training_features, 'preserve_dropped_trigger': trigger if preserve_active else '', 'adapter_export_dtype':save_dtype,
                                             **({'dataset_preserve_triggers':per_dataset_preservation} if per_dataset_preservation is not None else {}),
                                             **({'adapter_export_style':save_style} if save_style else {}),
                                             'per_example_loss':sample_loss,

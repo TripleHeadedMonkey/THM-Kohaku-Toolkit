@@ -89,6 +89,17 @@ a desktop agent does not replace that renderer.
 
 On Windows/CUDA, a three-image case completed automatic preparation and training. A second check reused valid targets after a run rename; a damaged caption digest failed preflight. The short resume tests compare the next signed update with an uninterrupted run. These checks validate the control flow, not mask quality across all datasets or bitwise deterministic GPU training.
 
+## Host storage reserves
+
+These limits protect the output drive and are not job or preset settings.
+The defaults reserve 20 GiB before scheduled training, 10 GiB before target
+preparation, and 2 GiB during target rendering. To reserve more space on a
+particular installation, add `storage_reserve_gib` to `kohaku_host_settings.json`.
+For example: `{"storage_reserve_gib":{"scheduled_training":30}}`. The supported
+keys are `scheduled_training`, `signed_target_workspace`, and
+`signed_target_rendering`. An override cannot lower the default safety reserve.
+These host settings do not change a job's checkpoint recipe.
+
 ## Checkpoint continuation
 
 Use a native checkpoint directory from this signed recipe, not an inference

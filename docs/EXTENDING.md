@@ -48,6 +48,18 @@ data view, or optimizer without inheriting unrelated training choices.
 4. Put small adapters in `backend/skins/` and engine-specific plumbing in `backend/engines/`. Use the explicit registries in `backend/plugins.py` or `backend/core/registry.py` where the caller uses one. These are code-level extension points, not arbitrary executable plugins loaded from YAML. Reuse native callbacks, quantization, and streaming where possible. Wrap temporary hooks in a context manager and restore them even on exceptions.
 5. If a feature changes weight layout, optimizer state, data order, or effective training behavior, make sure its settings are covered by checkpoint compatibility checks in `backend/skins/resume_recipe.py` or the applicable native check. Test an incompatible checkpoint and any preview-only edits you intend to permit.
 
+### Example: modular training switches
+
+The [Subject Boost form](../ui/src/app/jobs/new/SubjectBoostOptions.tsx) and
+[scheduled update form](../ui/src/app/jobs/new/ScheduledUpdateOptions.tsx) each
+own their inputs. Their tested defaults come from the same
+[preset file](../backend/signed_subject_preset.json) the
+[Python defaults loader](../backend/feature_presets.py) reads. Each feature
+validates its own options; [feature composition](../backend/training_feature_policies.py)
+collects the selected policies and checks interactions without enabling another
+feature. Host settings such as [storage reserves](SIGNED_SUBJECT_BOOST.md#host-storage-reserves)
+remain outside the training recipe.
+
 ## Pick the nearest example
 
 | Change | Start here | What to prove |

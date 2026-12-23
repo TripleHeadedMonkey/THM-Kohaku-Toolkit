@@ -8,7 +8,10 @@ import math
 import os
 import subprocess
 import sys
-import shutil
+from engines.storage_policy import require_free_space
+from feature_presets import (
+ SIGNED_COEFFICIENT, SIGNED_TARGET_WIDTH, SIGNED_TARGET_SEED, SUBJECT_BOOST_STRENGTH,
+)
 from signed_target_manifest import SignedSlot, load_signed_targets
 from signed_resume import KEY as RESUME_KEY, audit_summary, input_identity, resume_offset
 
@@ -24,7 +27,7 @@ def expected_slots(bank,plan):
          choose(bank[row['stem']],row['update']-1,row['name_only'])['full'])
         for row in plan if row['signed_negative']}
 
-def resolve_targets(cfg,bank,plan,manifest_path,coefficient=-.5):
+def resolve_targets(cfg,bank,plan,manifest_path,coefficient=SIGNED_COEFFICIENT):
  slots=expected_slots(bank,plan)
  if not slots:
   if manifest_path is not None:
@@ -99,8 +102,8 @@ def call_caption_route(call, stepper, batch, denom, step, *, name_only):
  finally:
   stepper.caption_priority=priority
 
-def run(CFG,BANK,PLAN,plan_path,dataset,mask_cache,target_manifest, *, coefficient=-.5,
-        native_priority=False, mask_strength=.25, claimed_job=False):
+def run(CFG,BANK,PLAN,plan_path,dataset,mask_cache,target_manifest, *, coefficient=SIGNED_COEFFICIENT,
+        native_priority=False, mask_strength=SUBJECT_BOOST_STRENGTH, claimed_job=False):
  from PIL import Image
  import torch
  from kohakumoss.training import entry
@@ -115,7 +118,7 @@ def run(CFG,BANK,PLAN,plan_path,dataset,mask_cache,target_manifest, *, coefficie
  start=resume_offset(c,len(PLAN),identity_hash)
  run_dir=Path(c['OUTPUT_DIR']).resolve()/c['RUN_NAME']
  guard_run_directory(run_dir, c.get('RESUME'), claimed_job=claimed_job)
- if shutil.disk_usage(run_dir.parent).free<20*2**30:raise ValueError('At least 20 GiB free is required in the output directory')
+ require_free_space(run_dir.parent,'scheduled_training')
  negs={k-1:v for k,v in resolve_targets(CFG,BANK,PLAN,target_manifest,coefficient).items()}
  for img in set(negs.values()):
   with Image.open(img) as image:
@@ -227,9 +230,9 @@ def main():
  targets=parser.add_mutually_exclusive_group()
  targets.add_argument('--target-manifest',type=Path,help='Use a verified frozen-target bank')
  targets.add_argument('--prepare-targets',type=Path,metavar='OUTPUT_DIR',help='Render missing frozen targets automatically with --start')
- parser.add_argument('--coefficient',type=float,default=-.5)
- parser.add_argument('--target-width',type=int,default=768)
- parser.add_argument('--target-seed',type=int,default=84600)
+ parser.add_argument('--coefficient',type=float,default=SIGNED_COEFFICIENT)
+ parser.add_argument('--target-width',type=int,default=SIGNED_TARGET_WIDTH)
+ parser.add_argument('--target-seed',type=int,default=SIGNED_TARGET_SEED)
  masks=parser.add_mutually_exclusive_group()
  masks.add_argument('--mask-manifest',type=Path,help='An already verified automatic Subject Boost cache')
  masks.add_argument('--prepare-masks',type=Path,metavar='OUTPUT_DIR',
@@ -244,7 +247,7 @@ def main():
 
 def execute(a, progress=None):
  """Run the same signed workflow from a CLI or an already claimed local job."""
- coefficient=getattr(a,'coefficient',-.5)
+ coefficient=getattr(a,'coefficient',SIGNED_COEFFICIENT)
  if type(coefficient) not in (int,float) or not math.isfinite(coefficient) or not -1 <= coefficient < 0:
   raise ValueError('Signed Loss coefficient must be at least -1 and below 0')
  cfg,plan=read(a.config),read(a.plan)
@@ -269,7 +272,7 @@ def execute(a, progress=None):
    raise ValueError('Run name must be a plain directory name')
   guard_run_directory(output/run_name, cfg.get('RESUME'), claimed_job=getattr(a,'claimed_job',False))
   output.mkdir(parents=True,exist_ok=True)
-  if shutil.disk_usage(output).free<20*2**30:raise ValueError('At least 20 GiB free is required in the output directory')
+  require_free_space(output,'scheduled_training')
  if a.prepare_targets:
   render_root=a.prepare_targets.resolve()
   env=os.environ.copy()
@@ -289,7 +292,7 @@ def execute(a, progress=None):
   class ConsoleProgress:
    def update(self,**state):print(state.get('info',''),flush=True)
    def flags(self):return False,False
-  a.mask_manifest=prepare(dict(dataset=str(dataset),caption_ext='txt',strength=.25),
+  a.mask_manifest=prepare(dict(dataset=str(dataset),caption_ext='txt',strength=SUBJECT_BOOST_STRENGTH),
                           a.prepare_masks.resolve(),progress if progress is not None else ConsoleProgress())
   if not a.mask_manifest:raise ValueError('No named training images available for Subject Boost')
  rows={}
@@ -308,7 +311,7 @@ def execute(a, progress=None):
    from core.runner import RequestedStop
    raise RequestedStop(Path(cfg['RESUME']) if cfg.get('RESUME') else None)
   run(cfg,bank,plan,a.plan,dataset,a.mask_manifest,a.target_manifest,coefficient=coefficient,
-      native_priority=getattr(a,"native_priority",False), mask_strength=getattr(a,"mask_strength",.25),
+      native_priority=getattr(a,"native_priority",False), mask_strength=getattr(a,"mask_strength",SUBJECT_BOOST_STRENGTH),
       claimed_job=getattr(a,"claimed_job",False))
   return
  else:
