@@ -12,7 +12,7 @@ BASIC = (
     "test_checkpoint_assets.py", "test_compile_profile.py",
     "test_native_location.py", "test_host_settings.py", "test_preview_options.py",
     "test_aitk_asset_resolver.py", "test_moss_starter_assets.py", "test_ui_launcher.py", "test_aitk_outputs.py",
-    "test_kohaku_features.py", "test_detector_environment.py", "test_contrast_schedule_bridge.py", "test_timestep_config.py",
+    "test_kohaku_features.py", "test_detector_environment.py", "test_contrast_schedule_bridge.py", "test_timestep_config.py", "test_aitk_schedule_config.py",
 )
 RUNTIME = (
     "test_offloading.py", "test_aitk_bridge.py", "test_ai_element_boost.py", "test_arc_edit.py", "test_isolated_profile_acceptance.py",

@@ -10,8 +10,12 @@ from ai_element_boost_cache import validate_cache
 from skins.timestep_config import TIMESTEP_FIELDS, timestep_settings
 
 
-class UnsupportedSettings(ValueError):
-    pass
+from skins.aitk_errors import UnsupportedSettings
+from skins.aitk_optimizer_config import (
+    DADAPT_OPTIMIZERS, EXTRA_OPTIMIZERS, optimizer_inputs, optimizer_problems,
+    optimizer_epsilon, optimizer_settings,
+)
+from skins.aitk_schedule_config import schedule_settings
 
 
 TRAIN_FIELDS = {'batch_size', 'bypass_guidance_embedding', 'steps', 'gradient_accumulation',
@@ -26,52 +30,13 @@ TRAIN_FIELDS = {'batch_size', 'bypass_guidance_embedding', 'steps', 'gradient_ac
                 'inverted_mask_prior', 'inverted_mask_prior_multiplier', 'reg_batch_schedule','validation_config','pool_datasets',
                 'noise_offset','optimal_noise_pairing_samples','force_consistent_noise','max_loss','max_loss_debug',
                 'do_cfg','cfg_scale','cfg_rescale','negative_prompt','t0_loss_target','t0_velocity_equiv_weight','target_norm_std','target_norm_std_value','do_fft_loss','do_fft_velocity_equiv_weight','diffusion_feature_extractor_path','diffusion_feature_extractor_weight','moss_vgg16_features_path','moss_tipsv2_features_path','moss_siglip_features_path','moss_siglip_fixed_features_path','moss_sapiens2_features_path','moss_dinov3_features_path'} | TIMESTEP_FIELDS
-OPT_FIELDS = {'weight_decay', 'min_lr', 'max_lr', 'beta2', 'clip_threshold',
-              'polarity_history', 'fused', 'eps'}
-DADAPT_OPTIMIZERS=('dadaptationadam','dadaptationlion')
-EXTRA_OPTIMIZERS=('adagrad','adafactor','lion','lion8bit','ademamix8bit','prodigy8bit','automagic4','automagic2','automagic','automagicexperiment','adamconvrot',*DADAPT_OPTIMIZERS)
-PRODIGY_FIELDS={'beta3','d0','d_coef','growth_rate','slice_p','decouple','use_bias_correction','safeguard_warmup'}
 
 
 def translate_train(train):
     unknown = set(train) - TRAIN_FIELDS
     if unknown:
         raise UnsupportedSettings('Unsupported train fields: ' + ', '.join(sorted(unknown)))
-    opt = train.get('optimizer_params') or {}
-    optimizer = train.get('optimizer')
-    if isinstance(optimizer,str):
-        optimizer=optimizer.lower()
-        if optimizer=='dadaptation': optimizer='dadaptationadam'
-    if not isinstance(opt,dict):
-        raise UnsupportedSettings('optimizer_params must be an object')
-    # The stock custom Adam8 implementation defaults to decoupled decay
-    # under both legacy names. Reuse Kohaku's proven 8-bit implementations.
-    if optimizer in ('adam8','adamw8'):
-        decouple=opt.get('decouple',True)
-        if type(decouple) is not bool or (optimizer=='adamw8' and not decouple):
-            raise UnsupportedSettings('Legacy AdamW8 requires decoupled weight decay')
-        opt={k:v for k,v in opt.items() if k!='decouple'}
-        opt.setdefault('weight_decay',0.)
-        opt.setdefault('eps',1e-6)
-        optimizer='adamw8bit' if decouple else 'adam8bit'
-    allowed_opt = OPT_FIELDS if optimizer == 'automagic3' else {'weight_decay', 'betas', 'eps'}
-    if optimizer in ('prodigy','prodigy8bit'):
-        allowed_opt |= PRODIGY_FIELDS
-    if optimizer in ('adam','adam8bit','adamw','adamw8bit'):
-        allowed_opt.add('amsgrad')
-    if optimizer in ('adam8bit','adamw8bit'):
-        allowed_opt.add('min_8bit_size')
-    extra_kwargs={}
-    if optimizer in EXTRA_OPTIMIZERS:
-        from skins.aitk_extra_optimizers import EXTRA,validate
-        allowed_opt |= EXTRA[optimizer]
-        if optimizer in ('lion','lion8bit'):
-            allowed_opt.discard('eps')
-        try: extra_kwargs=validate(optimizer,opt)
-        except ValueError as exc: raise UnsupportedSettings(str(exc)) from exc
-    extra = set(opt) - allowed_opt
-    if extra:
-        raise UnsupportedSettings('Unsupported optimizer fields: ' + ', '.join(sorted(extra)))
+    optimizer, opt, extra_kwargs = optimizer_inputs(train)
     problems = []
     for name, default in (('batch_size', None), ('steps', None), ('gradient_accumulation', 1)):
         value = train.get(name, default)
@@ -89,36 +54,7 @@ def translate_train(train):
     for key in ('unet_lr','text_encoder_lr'):
         if key in train and (type(train[key]) not in (int,float) or not math.isfinite(train[key]) or train[key]<=0):
             problems.append(f'{key} must be positive and finite')
-    wd_value = opt.get('weight_decay', 0)
-    if type(wd_value) not in (int, float) or not math.isfinite(wd_value) or wd_value < 0:
-        problems.append('weight_decay must be a nonnegative finite number')
-    if optimizer in ('prodigy','prodigy8bit'):
-        for key in ('decouple','safeguard_warmup','use_bias_correction'):
-            if key in opt and type(opt[key]) is not bool:
-                problems.append(f'Prodigy {key} must be boolean')
-        for key in ('d0','d_coef'):
-            v=opt.get(key,1.)
-            if type(v) not in (int,float) or not math.isfinite(v) or v<=0:
-                problems.append(f'Prodigy {key} must be positive and finite')
-        growth=opt.get('growth_rate',1.)
-        if type(growth) not in (int,float) or not math.isfinite(growth) or growth<1.:
-            problems.append('Prodigy growth_rate must be finite and at least one')
-        sl=opt.get('slice_p',1)
-        if type(sl) is not int or sl<1:
-            problems.append('Prodigy slice_p must be a positive integer')
-        b3=opt.get('beta3')
-        if b3 is not None and (type(b3) not in (int,float) or not 0<=b3<1):
-            problems.append('Prodigy beta3 must be null or between zero and one')
-    if optimizer in ('adam','adam8bit','adamw','adamw8bit'):
-        amsgrad=opt.get('amsgrad',False)
-        if type(amsgrad) is not bool or (optimizer in ('adam8bit','adamw8bit') and amsgrad):
-            problems.append('AMSGrad must be boolean and is unavailable for 8-bit Adam variants')
-    if optimizer in ('adam8bit','adamw8bit'):
-        threshold=opt.get('min_8bit_size',4096)
-        if type(threshold) is not int or threshold<1:
-            problems.append('8-bit Adam requires a positive minimum tensor size')
-    if optimizer not in ('automagic3','adam','adam8bit','adamw','adamw8bit','prodigy',*EXTRA_OPTIMIZERS):
-        problems.append('Optimizer is not mapped')
+    optimizer_problems(optimizer, opt, problems)
     if train.get('noise_scheduler') != 'flowmatch': problems.append('noise_scheduler must be flowmatch')
     timestep = timestep_settings(train, problems)
     if type(train.get('train_unet')) is not bool or type(train.get('train_text_encoder', False)) is not bool:
@@ -147,83 +83,7 @@ def translate_train(train):
     if blank and (type(blank_weight) not in (int, float) or not math.isfinite(blank_weight) or blank_weight <= 0):
         problems.append('Blank-prompt preservation multiplier must be positive and finite')
     if train.get('switch_boundary_every', 1) != 1: problems.append('Switch boundary behavior is not mapped')
-    scheduler = train.get('lr_scheduler', 'constant')
-    scheduler_params = train.get('lr_scheduler_params') or {}
-    warmup = 0
-    schedule_mode = 'constant'
-    schedule_options = {}
-    if not isinstance(scheduler_params, dict):
-        problems.append('lr_scheduler_params must be an object')
-    elif scheduler == 'constant':
-        factor = scheduler_params.get('factor', 1.0)
-        duration = scheduler_params.get('total_iters', train.get('steps'))
-        if (set(scheduler_params) - {'factor','total_iters','last_epoch'}
-                or type(factor) not in (int,float) or not 0 < factor <= 1
-                or type(duration) is not int or duration < 1
-                or scheduler_params.get('last_epoch', -1) != -1):
-            problems.append('Constant scheduler requires 0 < factor <= 1 and positive total_iters')
-        elif factor != 1.0:
-            schedule_mode = 'aitk_constant_factor'
-            schedule_options = {'factor':float(factor),'transition':duration}
-    elif scheduler == 'constant_with_warmup':
-        if set(scheduler_params) - {'num_warmup_steps'}:
-            problems.append('Unknown constant-with-warmup scheduler options')
-        warmup = scheduler_params.get('num_warmup_steps', 1000)
-        if type(warmup) is not int or warmup < 0:
-            problems.append('num_warmup_steps must be a nonnegative integer')
-        elif type(train.get('steps')) is int and warmup >= train['steps']:
-            schedule_options['end'] = warmup + 1
-    elif scheduler == 'cosine':
-        total = scheduler_params.get('total_iters', scheduler_params.get('T_max', train.get('steps')))
-        eta = scheduler_params.get('eta_min', 0.0)
-        if (set(scheduler_params) - {'total_iters', 'T_max', 'eta_min', 'last_epoch'}
-                or ('total_iters' in scheduler_params and 'T_max' in scheduler_params)
-                or type(total) is not int or total < 1 or type(eta) not in (int, float)
-                or not math.isfinite(eta) or eta < 0 or scheduler_params.get('last_epoch', -1) != -1
-                or type(lr_value) not in (int, float) or lr_value <= 0):
-            problems.append('Cosine requires positive T_max and a nonnegative finite minimum LR')
-        else:
-            schedule_options = {'end':total, 'eta_factor':float(eta / lr_value)}
-        schedule_mode = 'aitk_cosine'
-    elif scheduler == 'cosine_with_restarts':
-        first = scheduler_params.get('total_iters', scheduler_params.get('T_0', train.get('steps')))
-        mult = scheduler_params.get('T_mult', 1)
-        eta = scheduler_params.get('eta_min', 0.0)
-        if (set(scheduler_params) - {'total_iters','T_0','T_mult','eta_min','last_epoch'}
-                or ('T_0' in scheduler_params and 'total_iters' in scheduler_params)
-                or type(first) is not int or first < 1 or type(mult) is not int or mult < 1
-                or type(eta) not in (int,float) or not math.isfinite(eta) or eta < 0
-                or type(lr_value) not in (int,float) or not math.isfinite(lr_value) or lr_value <= 0
-                or not math.isfinite(eta/lr_value) or scheduler_params.get('last_epoch', -1) != -1):
-            problems.append('Cosine restarts requires positive integer T_0 and T_mult and a finite minimum LR')
-        else:
-            schedule_options = {'first_cycle':first,'cycle_mult':mult,'eta_factor':float(eta/lr_value)}
-        schedule_mode = 'aitk_cosine_restarts'
-    elif scheduler == 'linear':
-        start, end = scheduler_params.get('start_factor', 1/3), scheduler_params.get('end_factor', 1.0)
-        total = scheduler_params.get('total_iters', train.get('steps'))
-        if (set(scheduler_params) - {'total_iters', 'start_factor', 'end_factor', 'last_epoch'}
-                or type(total) is not int or total < 1
-                or scheduler_params.get('last_epoch', -1) != -1
-                or type(start) not in (int, float) or not math.isfinite(start) or start < 0
-                or type(end) not in (int, float) or not math.isfinite(end) or end < 0):
-            problems.append('Linear schedule factors must be nonnegative and finite, with positive total steps')
-        else:
-            schedule_options = {'start_factor':float(start), 'end_factor':float(end), 'end':total}
-        schedule_mode = 'aitk_linear'
-    elif scheduler == 'step':
-        size, gamma = scheduler_params.get('step_size'), scheduler_params.get('gamma', 0.1)
-        if (set(scheduler_params) - {'total_iters', 'step_size', 'gamma', 'last_epoch'}
-                or scheduler_params.get('total_iters', train.get('steps')) != train.get('steps')
-                or scheduler_params.get('last_epoch', -1) != -1
-                or type(size) is not int or size < 1
-                or type(gamma) not in (int, float) or not math.isfinite(gamma) or gamma < 0):
-            problems.append('Step schedule requires a positive step_size and a nonnegative gamma')
-        else:
-            schedule_options = {'step_size':size, 'gamma':float(gamma), 'end':max(size, train['steps'])}
-        schedule_mode = 'step'
-    else:
-        problems.append('This learning-rate schedule is not mapped')
+    schedule_mode, warmup, schedule_options = schedule_settings(train, lr_value, problems)
     if split_rate and (schedule_mode!='constant' or optimizer not in ('adam','adamw','adam8bit','adamw8bit')):
         problems.append('Separate transformer/text rates require a regular Adam-family optimizer with a constant schedule')
     if optimizer == 'automagic3' and (warmup or schedule_mode != 'constant'):
@@ -243,15 +103,7 @@ def translate_train(train):
         if name in train and type(train[name]) is not bool: problems.append(f'{name} must be a boolean')
     if opt.get('fused', False) and train.get('gradient_accumulation', 1) != 1:
         problems.append('fused Automagic3 requires gradient_accumulation=1')
-    if optimizer == 'automagic3' and 'eps' not in train and 'eps' not in opt:
-        problems.append('optimizer eps must be specified explicitly')
-    eps_value = extra_kwargs['factor_eps'][0] if optimizer=='adafactor' else opt.get('eps', train.get('eps', 1e-30 if optimizer in ('automagic','automagic2') else 1e-8 if optimizer=='automagicexperiment' else 1e-10 if optimizer=='adagrad' else 1e-6))
-    if type(eps_value) not in (int, float) or not math.isfinite(eps_value) or eps_value < 0:
-        problems.append('Optimizer epsilon must be a nonnegative finite number')
-    elif optimizer in ('automagic','automagic2') and eps_value < 1.1754943508222875e-38:
-        problems.append('Automagic epsilon must be a positive normal FP32 value')
-    elif optimizer in ('prodigy','prodigy8bit') and eps_value==0:
-        problems.append('Prodigy epsilon must be positive')
+    eps_value = optimizer_epsilon(train, optimizer, opt, extra_kwargs, problems)
     ema = train.get('ema_config')
     if ema is None:
         ema = {}
@@ -281,27 +133,7 @@ def translate_train(train):
         if (type(param_multiplier) in (int,float) and math.isfinite(param_multiplier) and param_multiplier <= 0):
             problems.append('EMA parameter multiplier must be positive')
     if problems: raise UnsupportedSettings('; '.join(problems))
-    eps = eps_value
-    kwargs = {key: opt[key] for key in ('min_lr', 'max_lr', 'beta2', 'clip_threshold', 'polarity_history', 'fused') if key in opt} if optimizer == 'automagic3' else {}
-    if optimizer in ('prodigy','prodigy8bit'):
-        kwargs={k:opt[k] for k in sorted(PRODIGY_FIELDS & opt.keys())}
-    if optimizer in ('adam','adamw'):
-        kwargs={k:opt[k] for k in ('amsgrad',) if k in opt}
-    if optimizer in ('adam8bit','adamw8bit'):
-        kwargs={k:opt[k] for k in ('min_8bit_size',) if k in opt}
-    if optimizer in EXTRA_OPTIMIZERS and optimizer!='prodigy8bit':
-        kwargs=extra_kwargs
-    default_beta=[0.,.999] if optimizer=='automagicexperiment' else [.9,.99] if optimizer in ('lion','lion8bit') else [.9,.999,.9999] if optimizer=='ademamix8bit' else [.9,.999]
-    beta = opt.get('betas', default_beta)
-    count=3 if optimizer=='ademamix8bit' else 2
-    if not isinstance(beta, (list, tuple)) or len(beta) != count or any(type(v) not in (float, int) or not 0 <= v < 1 for v in beta):
-        raise UnsupportedSettings(f'Optimizer betas must contain {count} numbers between 0 and 1')
-    if optimizer=='automagicexperiment' and beta[0]!=0:
-        raise UnsupportedSettings('Experimental Automagic needs beta1=0')
-    if optimizer=='ademamix8bit':
-        kwargs['ademamix_betas']=list(beta)
-        beta=beta[:2]
-    decay = float(opt.get('weight_decay', 0.01 if optimizer in ('adamw', 'adamw8bit') else 0.0))
+    optimizer_config = optimizer_settings(optimizer, opt, extra_kwargs, eps_value)
     lr = float(lr_value)
     return {
         'BATCHING': 'count', 'BATCH_SIZE': int(train['batch_size']),
@@ -310,10 +142,11 @@ def translate_train(train):
         'TRAIN_QWEN_TEXT': train.get('train_text_encoder', False),
         'QWEN_TEXT_ONLY': not train.get('train_unet', True),
         **timestep,
-        'OPTIMIZER': optimizer, 'OPTIMIZER_KWARGS': kwargs, 'LR': lr, 'BETAS': list(beta),
+        'OPTIMIZER': optimizer, 'OPTIMIZER_KWARGS': optimizer_config['OPTIMIZER_KWARGS'],
+        'LR': lr, 'BETAS': optimizer_config['BETAS'],
         **({'QWEN_TEXT_LR':float(text_rate)} if split_rate else {}),
-        'EPS': float(eps), 'WEIGHT_DECAY': decay,
-        'WD_RULES': 'none' if not decay else 'all',
+        'EPS': optimizer_config['EPS'], 'WEIGHT_DECAY': optimizer_config['WEIGHT_DECAY'],
+        'WD_RULES': optimizer_config['WD_RULES'],
         'SCHEDULE': {'mode':schedule_mode, 'warmup':warmup, **schedule_options},
         'GRAD_CLIP': float(clip),
         'EMA': {'kind':'constant','decay':float(ema_decay),'warmup':False} if ema.get('use_ema', False) else 0.0,

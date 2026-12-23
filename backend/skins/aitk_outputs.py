@@ -1,6 +1,6 @@
 """Explicit AI Toolkit-to-Kohaku output mappings for the supported subset."""
 from math import isfinite
-from aitk_bridge import UnsupportedSettings
+from skins.aitk_errors import UnsupportedSettings
 from skins.inline_preview import parse_inline_preview
 
 

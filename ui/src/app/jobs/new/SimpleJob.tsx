@@ -22,6 +22,10 @@ import { IoFlaskSharp } from 'react-icons/io5';
 import KohakuOptions from './KohakuOptions';
 import ScheduledUpdateOptions from './ScheduledUpdateOptions';
 import SubjectBoostOptions from './SubjectBoostOptions';
+import LearningRateScheduleOptions from './LearningRateScheduleOptions';
+import PreservationOptions from './PreservationOptions';
+import OptimizerOptions, { OptimizerTuningOptions } from './OptimizerOptions';
+import TimestepOptions from './TimestepOptions';
 import tested from '../../../../../backend/signed_subject_preset.json';
 import ResumeLearningRateField from './ResumeLearningRateField';
 import ResumeTrainingControls from './ResumeTrainingControls';
@@ -57,9 +61,7 @@ export default function SimpleJob({
   gpuList,
   datasetOptions,
 }: Props) {
-  const lrParams = jobConfig.config.process[0].train.lr_scheduler_params;
   const optim = jobConfig.config.process[0].train.optimizer_params;
-  const restartStepsField = lrParams?.total_iters == null ? 'T_0' : 'total_iters';
   const prioritySchedule = jobConfig.config.process[0].kohaku_options?.CAPTION_PRIORITY_SCHEDULE;
   const hasCaptionPriority = Array.isArray(prioritySchedule) && prioritySchedule.length > 0;
   const modelArch = useMemo(() => {
@@ -744,43 +746,7 @@ export default function SimpleJob({
               )}>
               Apply tested {mossProcess.network?.type === 'loha' ? 'LoHa' : 'LoRA'} starting learning rate
             </button>}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-              <SelectInput label="Learning Rate Schedule" value={jobConfig.config.process[0].train.lr_scheduler ?? 'constant'}
-                onChange={value => {
-                  setJobConfig(value, 'config.process[0].train.lr_scheduler');
-                  setJobConfig(value === 'step' ? {step_size:1} : {}, 'config.process[0].train.lr_scheduler_params');
-                }} options={[{value:'constant',label:'Constant'}, {value:'constant_with_warmup',label:'Constant with warmup'}, {value:'cosine',label:'Cosine'}, {value:'cosine_with_restarts',label:'Cosine with restarts'}, {value:'linear',label:'Linear'}, {value:'step',label:'Step'}]} />
-              {jobConfig.config.process[0].train.lr_scheduler === 'constant' && <>
-                <NumberInput label="Initial learning rate factor" min={0.000001} max={1} value={lrParams?.factor ?? 1}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.factor')} />
-                {Boolean(lrParams?.factor && lrParams.factor < 1) && <NumberInput label="Updates before full learning rate" min={1}
-                  value={lrParams?.total_iters ?? jobConfig.config.process[0].train.steps}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.total_iters')} />}
-              </>}
-              {jobConfig.config.process[0].train.lr_scheduler === 'constant_with_warmup' && <NumberInput
-                label="Warmup Steps" min={0} value={jobConfig.config.process[0].train.lr_scheduler_params?.num_warmup_steps ?? 1000}
-                onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.num_warmup_steps')} />}
-              {jobConfig.config.process[0].train.lr_scheduler === 'cosine_with_restarts' && <>
-                <NumberInput label="First cosine cycle (updates)" min={1} value={lrParams?.[restartStepsField] ?? jobConfig.config.process[0].train.steps}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.' + restartStepsField)} />
-                <NumberInput label="Cycle length multiplier" min={1} value={jobConfig.config.process[0].train.lr_scheduler_params?.T_mult ?? 1}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.T_mult')} />
-                <NumberInput label="Minimum learning rate" min={0} value={jobConfig.config.process[0].train.lr_scheduler_params?.eta_min ?? 0}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.eta_min')} />
-              </>}
-              {jobConfig.config.process[0].train.lr_scheduler === 'linear' && <>
-                <NumberInput label="Starting LR factor" min={0} value={jobConfig.config.process[0].train.lr_scheduler_params?.start_factor ?? 1/3}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.start_factor')} />
-                <NumberInput label="Ending LR factor" min={0} value={jobConfig.config.process[0].train.lr_scheduler_params?.end_factor ?? 1}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.end_factor')} />
-              </>}
-              {jobConfig.config.process[0].train.lr_scheduler === 'step' && <>
-                <NumberInput label="Steps between LR changes" min={1} value={jobConfig.config.process[0].train.lr_scheduler_params?.step_size ?? 1}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.step_size')} />
-                <NumberInput label="LR multiplier" min={0} value={jobConfig.config.process[0].train.lr_scheduler_params?.gamma ?? 0.1}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr_scheduler_params.gamma')} />
-              </>}
-            </div>
+             <LearningRateScheduleOptions train={mossProcess.train} setJobConfig={setJobConfig} />
             {!isVideoModel && <HeldOutValidationForm
               config={jobConfig.config.process[0].train.validation_config}
               onCommit={value => setJobConfig(value, 'config.process[0].train.validation_config')} />}
@@ -814,105 +780,7 @@ export default function SimpleJob({
                 />
               </div>
               <div>
-                <SelectInput
-                  label="Optimizer"
-                  value={jobConfig.config.process[0].train.optimizer}
-                  onChange={value => {
-                    const train = jobConfig.config.process[0].train;
-                    const scopedAdaptives = ['automagic', 'automagic2', 'automagicexperiment'];
-                    if (value === train.optimizer && (value === 'adamconvrot' || scopedAdaptives.includes(value))) return;
-                    if (scopedAdaptives.includes(value) || scopedAdaptives.includes(train.optimizer)) {
-                      setJobConfig({ ...train, optimizer: value, optimizer_params: {
-                        ...(optim.weight_decay !== undefined ? { weight_decay: optim.weight_decay } : {}),
-                        ...(value === 'adamconvrot' ? { qtype: 'convrot8' } : {}),
-                        ...(value === 'automagicexperiment' ? { fused: false, polarity_history: 4, betas: [0, 0.999] } : {}),
-                      } }, 'config.process[0].train');
-                      return;
-                    }
-                    if (value === 'adamconvrot' || train.optimizer === 'adamconvrot') {
-                      const { weight_decay, eps, betas } = optim;
-                      setJobConfig({ ...train, optimizer: value, optimizer_params: {
-                        ...(weight_decay !== undefined ? { weight_decay } : {}),
-                        ...(eps !== undefined ? { eps } : {}),
-                        ...(value !== 'automagic3' && betas ? { betas } : {}),
-                        ...(value === 'adamconvrot' ? { qtype: 'convrot8' } : {}),
-                      } }, 'config.process[0].train');
-                      return;
-                    }
-                    if (jobConfig.config.process[0].train.optimizer === 'prodigy' && value !== 'prodigy') {
-                      setJobConfig({weight_decay:optim.weight_decay,
-                        ...(optim.eps !== undefined ? {eps:optim.eps} : {}),
-                        ...(value !== 'automagic3' && optim.betas ? {betas:optim.betas} : {})},
-                        'config.process[0].train.optimizer_params');
-                    }
-                    setJobConfig(value, 'config.process[0].train.optimizer');
-                  }}
-                  options={[
-                    { value: 'adam', label: 'Adam' },
-                    { value: 'adam8bit', label: 'Adam 8-bit' },
-                    { value: 'adamw8bit', label: 'AdamW8Bit' },
-                    { value: 'adagrad', label: 'Adagrad' },
-                    { value: 'adafactor', label: 'Adafactor (external schedule)' },
-                    { value: 'lion', label: 'Lion' },
-                    { value: 'lion8bit', label: 'Lion 8-bit' },
-                    { value: 'ademamix8bit', label: 'AdEMAMix 8-bit' },
-                    ...(isMoss && !officialMossEdit && mossProcess.network?.type !== 'full' ? [
-                      { value: 'dadaptationadam', label: 'D-Adaptation Adam (Base LoRA)' },
-                      { value: 'dadaptationlion', label: 'D-Adaptation Lion (Base LoRA)' },
-                      { value: 'prodigy8bit', label: 'Prodigy 8-bit state (Base LoRA)' },
-                      { value: 'automagic', label: 'Legacy Automagic (Base LoRA)' },
-                      { value: 'automagicexperiment', label: 'Experimental Automagic (Base LoRA)' },
-                      { value: 'automagic2', label: 'Automagic2 (Base LoRA, fused)' },
-                      { value: 'automagic4', label: 'Automagic4 (Base LoRA, non-fused)' },
-                      { value: 'adamconvrot', label: 'AdamConvRot (Base LoRA)' },
-                    ] : []),
-                    { value: 'adamw', label: 'AdamW' },
-                    { value: 'prodigy', label: 'Prodigy' },
-                    { value: 'automagic3', label: 'Automagic3' },
-                  ]}
-                />
-                <NumberInput
-                  label="Learning Rate"
-                  className="pt-2"
-                  value={jobConfig.config.process[0].train.lr}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.lr')}
-                  placeholder="eg. 0.0001"
-                  min={0}
-                  required
-                />
-                {isMoss && mossProcess.train.optimizer === 'adamconvrot' && (
-                  <>
-                    <SelectInput label="AdamConvRot state width"
-                      value={optim.qtype === 'convrotint8' ? 'convrot8' : (optim.qtype ?? 'convrot8')}
-                      options={[{ value: 'convrot8', label: '8-bit (stock default)' }, ...[7, 6, 5, 4, 3, 2].map(bits => ({ value: `convrotint${bits}`, label: `${bits}-bit` }))]}
-                      onChange={value => setJobConfig({ ...optim, qtype: value }, 'config.process[0].train.optimizer_params')} />
-                    <Checkbox label="AdamConvRot update during backward" checked={optim.fused === true}
-                      onChange={value => setJobConfig(value, 'config.process[0].train.optimizer_params.fused')} />
-                    <p className="text-xs text-gray-400">Compresses optimizer moments, not model weights. Keep the original width and update mode when resuming. Verified for 256px unmasked Base LoRA, BF16, batch and accumulation one, constant learning rate and previews off. Updating during backward requires clipping and EMA off.</p>
-                  </>
-                )}
-                {isMoss && mossProcess.train.optimizer === 'automagic' && (
-                  <p className="text-xs text-gray-400">Keeps an 8-bit adaptive rate per weight. Verified for non-fused 256px unmasked Base LoRA, BF16, batch and accumulation one, constant schedule and previews off. The tested initial rate is 0.00002. Keep that setting unchanged when resuming.</p>
-                )}
-                {isMoss && mossProcess.train.optimizer === 'automagicexperiment' && (
-                  <>
-                    <Checkbox label="Experimental Automagic update during backward" checked={optim.fused === true}
-                      onChange={value => setJobConfig({ ...optim, fused: value, polarity_history: value ? 8 : 4 }, 'config.process[0].train.optimizer_params')} />
-                    <p className="text-xs text-gray-400">Uses 8-bit optimizer moments, not 8-bit model weights. Use 256px unmasked Base BF16 LoRA, batch and accumulation one, a constant schedule and previews off. Updates during backward use eight sign slots and require clipping off. Keep the mode unchanged when resuming.</p>
-                  </>
-                )}
-                {isMoss && mossProcess.train.optimizer === 'automagic2' && (
-                  <p className="text-xs text-gray-400">Adapts the rate separately for each tensor. Use 256px unmasked Base LoRA, BF16, batch and accumulation one, clipping and previews off, and a constant schedule. The tested starting rate is 0.00002. Keep the optimizer and initial rate unchanged when resuming.</p>
-                )}
-                {isMoss && mossProcess.train.optimizer === 'automagic4' && (
-                  <p className="text-xs text-gray-400">Measures parameter sensitivity in the first step, then adjusts its own learning rate. Use 256px unmasked Base LoRA with BF16, batch and accumulation one, a constant external scheduler and previews off.</p>
-                )}
-                {isMoss && mossProcess.train.optimizer === 'prodigy8bit' && (
-                  <p className="text-xs text-gray-400">Stores optimizer history in 8-bit between updates and in checkpoints. This reduces saved state, not necessarily peak memory. Use 256px Base LoRA with BF16, batch and accumulation one, constant learning rate and previews off.</p>
-                )}
-                {isMoss && mossProcess.train.optimizer === 'prodigy' && (
-                  <p className="text-xs text-gray-400">1.0 is a starting point, not a minimum. Your explicit rate is kept.</p>
-                )}
+                <OptimizerOptions process={mossProcess} setJobConfig={setJobConfig} isMoss={isMoss} officialMossEdit={officialMossEdit} />
                 {jobConfig.config.process[0].train.train_text_encoder &&
                   <div className="mt-2">
                     {jobConfig.config.process[0].train.train_unet &&
@@ -943,111 +811,16 @@ export default function SimpleJob({
                   />
                   </>
                 )}
-                <NumberInput
-                  label="Weight Decay"
-                  className="pt-2"
-                  value={jobConfig.config.process[0].train.optimizer_params.weight_decay}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.optimizer_params.weight_decay')}
-                  placeholder="eg. 0.0001"
-                  min={0}
-                  required
-                />
-                {jobConfig.config.process[0].train.optimizer === 'prodigy' && (
-                  <FormGroup label="Prodigy tuning">
-                    <NumberInput label="D coefficient" min={0.000001} value={optim.d_coef ?? 1}
-                      onChange={value => setJobConfig(value ?? 1, 'config.process[0].train.optimizer_params.d_coef')} />
-                    <NumberInput label="Initial D estimate" min={0.000000000001} value={optim.d0 ?? 0.000001}
-                      onChange={value => setJobConfig(value ?? 0.000001, 'config.process[0].train.optimizer_params.d0')} />
-                    <NumberInput label="Statistics stride" min={1} value={optim.slice_p ?? 1}
-                      onChange={value => setJobConfig(value ?? 1, 'config.process[0].train.optimizer_params.slice_p')} />
-                    <Checkbox label="Safeguard warmup" checked={optim.safeguard_warmup ?? false}
-                      onChange={value => setJobConfig(value, 'config.process[0].train.optimizer_params.safeguard_warmup')} />
-                    <Checkbox label="Bias correction" checked={optim.use_bias_correction ?? false}
-                      onChange={value => setJobConfig(value, 'config.process[0].train.optimizer_params.use_bias_correction')} />
-                  </FormGroup>
-                )}
+                <OptimizerTuningOptions process={mossProcess} setJobConfig={setJobConfig} />
               </div>
               <div>
-                {disableSections.includes('train.timestep_type') ? null : (
-                  <SelectInput
-                    label="Timestep Type"
-                    value={jobConfig.config.process[0].train.timestep_type}
-                    disabled={disableSections.includes('train.timestep_type') || false}
-                    onChange={value => setJobConfig(value, 'config.process[0].train.timestep_type')}
-                    options={[
-                      { value: 'sigmoid', label: 'Sigmoid' },
-                      { value: 'linear', label: 'Linear' },
-                      { value: 'shift', label: 'Shift' },
-                      { value: 'weighted', label: 'Weighted' },
-                      { value: 'lognorm_blend', label: 'Lognormal Blend' },
-                      { value: 'one_step', label: 'One Step' },
-                      { value: 'two_step', label: 'Two Steps' },
-                      { value: 'four_step', label: 'Four Steps' },
-                      { value: 'eight_step', label: 'Eight Steps' },
-                      { value: 'next_sample', label: 'Next Sample' },
-                    ]}
-                  />
-                )}
-                {isMoss && !officialMossEdit && mossProcess.network?.type !== 'full' &&
-                  (['linear', 'weighted'].includes(mossProcess.train.timestep_type) || !!mossProcess.train.kohaku_stock_timestep_weighting) && (
-                    <SelectInput label="Base timestep loss weighting"
-                      value={mossProcess.train.kohaku_stock_timestep_weighting ?? 'default'}
-                      onChange={value => setJobConfig(value === 'default' ? null : value, 'config.process[0].train.kohaku_stock_timestep_weighting')}
-                      options={[
-                        { value: 'default', label: 'Default (keep current behavior)' },
-                        ...(mossProcess.train.timestep_type === 'linear' ? [
-                          { value: 'full_bell', label: 'Full bell' },
-                          { value: 'half_bell', label: 'Half bell' },
-                        ] : []),
-                        { value: 'weighted', label: 'Stock Weighted table' },
-                      ]}
-                    />)}
-                {jobConfig.config.process[0].train.timestep_type === 'next_sample' &&
-                  <NumberInput label="Next-sample grid levels" min={3} max={64}
-                    value={jobConfig.config.process[0].train.next_sample_timesteps ?? 8}
-                    onChange={value => setJobConfig(value ?? 8,'config.process[0].train.next_sample_timesteps')} />}
-                {jobConfig.config.process[0].train.timestep_type === 'shift' && (
-                  <>
-                  <Checkbox label="Dynamic shift based on image resolution"
-                    checked={jobConfig.config.process[0].train.timestep_dynamic_shift ?? false}
-                    onChange={value => setJobConfig(value, 'config.process[0].train.timestep_dynamic_shift')} />
-                  {jobConfig.config.process[0].train.timestep_dynamic_shift && (
-                    <div className="grid grid-cols-2 gap-2">
-                      {([
-                        ['dynamic_shift_base_sequence', 'Base image tokens', 256],
-                        ['dynamic_shift_max_sequence', 'Maximum image tokens', 4096],
-                        ['dynamic_shift_base', 'Base log shift', 0.5],
-                        ['dynamic_shift_max', 'Maximum log shift', 1.16],
-                      ] as const).map(([field, label, fallback]) =>
-                        <NumberInput key={field} label={label}
-                          value={jobConfig.config.process[0].train[field] ?? fallback}
-                          onChange={value => setJobConfig(value, `config.process[0].train.${field}`)} />)}
-                    </div>
-                  )}
-                  {!jobConfig.config.process[0].train.timestep_dynamic_shift &&
-                  <NumberInput
-                    label="Timestep Shift"
-                    value={jobConfig.config.process[0].train.timestep_shift ?? 1.0}
-                    onChange={value => setJobConfig(value, 'config.process[0].train.timestep_shift')}
-                  />}
-                  </>
-                )}
-                <SelectInput
-                  label="Timestep Bias"
-                  className="pt-2"
-                  value={jobConfig.config.process[0].train.content_or_style}
-                  onChange={value => setJobConfig(value, 'config.process[0].train.content_or_style')}
-                  options={[
-                    { value: 'balanced', label: 'Balanced' },
-                    { value: 'content', label: 'High Noise' },
-                    { value: 'style', label: 'Low Noise' },
-                  ]}
-                />
+                <TimestepOptions process={mossProcess} setJobConfig={setJobConfig} disableSections={disableSections}
+                  isMoss={isMoss} officialMossEdit={officialMossEdit} />
                 {modelArch?.additionalSections?.includes('train.audio_loss_multiplier') && (
                   <NumberInput
                     label="Audio Loss Multiplier"
                     className="pt-2"
-                    value={jobConfig.config.process[0].train.audio_loss_multiplier as number}
+                    value={mossProcess.train.audio_loss_multiplier as number}
                     onChange={value => setJobConfig(value, 'config.process[0].train.audio_loss_multiplier')}
                     placeholder="eg. 1.0"
                     docKey={'train.audio_loss_multiplier'}
@@ -1218,104 +991,8 @@ export default function SimpleJob({
                 </FormGroup>
               </div>
               <div>
-                {disableSections.includes('train.diff_output_preservation') ||
-                disableSections.includes('train.blank_prompt_preservation') ? null : (
-                  <FormGroup label="Regularization">
-                    <></>
-                  </FormGroup>
-                )}
-                {disableSections.includes('train.diff_output_preservation') ? null : (
-                  <>
-                    <Checkbox
-                      label="Differential Output Preservation"
-                      docKey={'train.diff_output_preservation'}
-                      className="pt-1"
-                      checked={jobConfig.config.process[0].train.diff_output_preservation || false}
-                      onChange={value => {
-                        setJobConfig(value, 'config.process[0].train.diff_output_preservation');
-                        if (value && jobConfig.config.process[0].model.arch?.split(':')[0] !== 'moss_image' &&
-                            jobConfig.config.process[0].train.blank_prompt_preservation) {
-                          setJobConfig(false, 'config.process[0].train.blank_prompt_preservation');
-                        }
-                      }}
-                    />
-                    {jobConfig.config.process[0].train.diff_output_preservation && (
-                      <>
-                        {jobConfig.config.process[0].model.arch?.split(':')[0] === 'moss_image' &&
-                          jobConfig.config.process[0].train.optimizer_params?.fused === true && (
-                          <p className="pt-1 text-sm text-amber-300">
-                            Fused Automagic3 can use differential preservation on its own with ordinary BF16 MSE training. It cannot stack it with blank preservation or other objectives.
-                          </p>
-                        )}
-                        <NumberInput
-                          label="DOP Loss Multiplier"
-                          className="pt-2"
-                          value={jobConfig.config.process[0].train.diff_output_preservation_multiplier as number}
-                          onChange={value =>
-                            setJobConfig(value, 'config.process[0].train.diff_output_preservation_multiplier')
-                          }
-                          placeholder="eg. 1.0"
-                          min={0}
-                        />
-                        <TextInput
-                          label="DOP Preservation Class"
-                          className="pt-2 pb-4"
-                          value={jobConfig.config.process[0].train.diff_output_preservation_class as string}
-                          onChange={value =>
-                            setJobConfig(value, 'config.process[0].train.diff_output_preservation_class')
-                          }
-                          placeholder="eg. woman"
-                        />
-                      </>
-                    )}
-                  </>
-                )}
-                {!isVideoModel && <>
-                  <Checkbox label="Preserve Outside Dataset Masks" className="pt-1"
-                    docKey="train.inverted_mask_prior"
-                    checked={jobConfig.config.process[0].train.inverted_mask_prior ?? false}
-                    onChange={value => setJobConfig(value, 'config.process[0].train.inverted_mask_prior')} />
-                  {jobConfig.config.process[0].train.inverted_mask_prior && <NumberInput
-                    label="Outside Mask Loss Multiplier" min={0.000001}
-                    value={jobConfig.config.process[0].train.inverted_mask_prior_multiplier ?? 0.5}
-                    onChange={value => setJobConfig(value, 'config.process[0].train.inverted_mask_prior_multiplier')} />}
-                </>}
-                {disableSections.includes('train.blank_prompt_preservation') ? null : (
-                  <>
-                    <Checkbox
-                      label="Blank Prompt Preservation"
-                      docKey={'train.blank_prompt_preservation'}
-                      className="pt-1"
-                      checked={jobConfig.config.process[0].train.blank_prompt_preservation || false}
-                      onChange={value => {
-                        setJobConfig(value, 'config.process[0].train.blank_prompt_preservation');
-                        if (value && jobConfig.config.process[0].model.arch?.split(':')[0] !== 'moss_image' &&
-                            jobConfig.config.process[0].train.diff_output_preservation) {
-                          setJobConfig(false, 'config.process[0].train.diff_output_preservation');
-                        }
-                      }}
-                    />
-                    {jobConfig.config.process[0].train.blank_prompt_preservation && (
-                      <>
-                        {isMoss && !officialMossEdit && optim.fused && (
-                          <p className="text-xs text-gray-400">Fused Automagic3 supports one 768px Base LoRA dataset with image alpha or external mask files, Linear MSE, BF16, batch and accumulation one, zero loader workers, and no other objective. The mask applies to the training loss; blank-prompt preservation still covers the whole image.</p>
-                        )}
-                        <NumberInput
-                          label="BPP Loss Multiplier"
-                          className="pt-2"
-                          value={
-                            (jobConfig.config.process[0].train.blank_prompt_preservation_multiplier as number) || 1.0
-                          }
-                          onChange={value =>
-                            setJobConfig(value, 'config.process[0].train.blank_prompt_preservation_multiplier')
-                          }
-                          placeholder="eg. 1.0"
-                          min={0}
-                        />
-                      </>
-                    )}
-                  </>
-                )}
+                <PreservationOptions process={mossProcess} setJobConfig={setJobConfig}
+                  disableSections={disableSections} isMoss={isMoss} officialMossEdit={officialMossEdit} isVideoModel={isVideoModel} />
               </div>
             </div>
           </Card>

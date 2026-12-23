@@ -42,8 +42,8 @@ data view, or optimizer without inheriting unrelated training choices.
 
 ## Follow a job through the app
 
-1. The editor lives in `ui/src/app/jobs/new/`. `jobConfig.ts` owns the shape and defaults; `SimpleJob.tsx` and `KohakuOptions.tsx` expose user controls. Include a tooltip, scope, and an unambiguous default. Use separate values when formats differ (for example prepared W4A8 versus scalar UIntX).
-2. The inspect API in `ui/src/app/api/kohaku/inspect/` calls `backend/inspect_job.py`. `backend/aitk_bridge.py` translates job JSON into a native settings draft and compatibility flags. Put eligibility checks here. Reject unsupported combinations with a reason rather than silently discarding a setting or substituting a different one.
+1. The editor lives in `ui/src/app/jobs/new/`. `jobConfig.ts` owns the shape and defaults; `SimpleJob.tsx` and `KohakuOptions.tsx` expose user controls. Add new feature controls in a focused form component. Include a tooltip, scope, and an unambiguous default. Use separate values when formats differ (for example prepared W4A8 versus scalar UIntX).
+2. The inspect API in `ui/src/app/api/kohaku/inspect/` calls `backend/inspect_job.py`. `backend/aitk_bridge.py` translates job JSON into a native settings draft and compatibility flags. Keep feature-local parsing and validation in the owning module, and put only checks that combine multiple features in the bridge. Reject unsupported combinations with a reason rather than silently discarding a setting or substituting a different one.
 3. `ui/cron/` owns queueing and starts an isolated worker. `backend/ui_launcher.py` loads the claimed job, checks the draft, and selects the checkpoint. `backend/engines/kohaku.py` calls the native Kohaku runtime. Keep host executable paths out of job JSON.
 4. Put small adapters in `backend/skins/` and engine-specific plumbing in `backend/engines/`. Use the explicit registries in `backend/plugins.py` or `backend/core/registry.py` where the caller uses one. These are code-level extension points, not arbitrary executable plugins loaded from YAML. Reuse native callbacks, quantization, and streaming where possible. Wrap temporary hooks in a context manager and restore them even on exceptions.
 5. If a feature changes weight layout, optimizer state, data order, or effective training behavior, make sure its settings are covered by checkpoint compatibility checks in `backend/skins/resume_recipe.py` or the applicable native check. Test an incompatible checkpoint and any preview-only edits you intend to permit.
@@ -59,6 +59,18 @@ validates its own options; [feature composition](../backend/training_feature_pol
 collects the selected policies and checks interactions without enabling another
 feature. Host settings such as [storage reserves](SIGNED_SUBJECT_BOOST.md#host-storage-reserves)
 remain outside the training recipe.
+
+### Example: optimizer and learning-rate settings
+
+The [optimizer form](../ui/src/app/jobs/new/OptimizerOptions.tsx) owns editor
+controls; the [optimizer translator](../backend/skins/aitk_optimizer_config.py)
+owns optimizer parameters and validation. The
+[learning-rate schedule form](../ui/src/app/jobs/new/LearningRateScheduleOptions.tsx)
+and [schedule translator](../backend/skins/aitk_schedule_config.py) read the
+same [schedule defaults](../backend/aitk_schedule_defaults.json). Keep shared
+fallbacks there and expose tunable values through job settings. Keep genuine
+runtime constraints explicit, and test both valid settings and the errors for
+unsupported combinations.
 
 ## Pick the nearest example
 

@@ -11,7 +11,7 @@ def translate_first_preview(raw, trigger, official_edit=False):
     # Share the established validator and legacy row handling, but don't let
     # this independent preset change the cadence of normal previews.
     from skins.aitk_outputs import preview, preview_format, preview_options, official_preview_inputs
-    from aitk_bridge import UnsupportedSettings
+    from skins.aitk_errors import UnsupportedSettings
 
     references=vision=None
     if official_edit:

@@ -1,7 +1,7 @@
 """Validate the implemented train-settings subset; never launch a job."""
 import json
 import sys
-from aitk_bridge import UnsupportedSettings
+from skins.aitk_errors import UnsupportedSettings
 from core.service import JobService
 from skins.aitk import AitkSkin
 

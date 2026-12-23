@@ -3,7 +3,7 @@
 Some options are exposed in the graphical form; other values are available in advanced configuration.
 Kohaku's own validation must run after merging these options.
 """
-from aitk_bridge import UnsupportedSettings
+from skins.aitk_errors import UnsupportedSettings
 
 FEATURES = frozenset('''
 POSITIVE_CONTRAST_ENABLED POSITIVE_CONTRAST POSITIVE_CONTRAST_BLEND POSITIVE_CONTRAST_SCHEDULE
