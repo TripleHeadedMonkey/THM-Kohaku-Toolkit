@@ -23,7 +23,7 @@ built-in algorithm into a plugin.
 1. Install or obtain the implementation you want to adapt. Review it and its
    dependencies; executable Python has the privileges of your account.
 2. In the Toolkit checkout, copy one of the [example folders](../examples/custom_components/)
-   into the corresponding folder under `custom_components/` (optimizers, schedulers, timesteps, weightings, losses, captions, datasets, planners, masks, conditioning, or updates).
+   into the corresponding folder under `custom_components/` (optimizers, schedulers, timesteps, weightings, losses, captions, datasets, planners, masks, conditioning, updates, or adapters).
    Each component is a folder named `custom_<id>`, containing just
    `component.json` and `implementation.py`. You can set the host environment
    variable `KOHAKU_CUSTOM_COMPONENTS` to an absolute alternative root.
@@ -58,7 +58,7 @@ Example optimizer descriptor:
 }
 ```
 
-The folder and name must match. Kinds are `optimizer`, `scheduler`, `timestep`, `weighting`, `loss`, `caption`, `dataset`, `planner`, `mask`, `conditioning`, and `update`.
+The folder and name must match. Kinds are `optimizer`, `scheduler`, `timestep`, `weighting`, `loss`, `caption`, `dataset`, `planner`, `mask`, `conditioning`, `update`, and `adapter`.
 `state_bytes` is the optimizer-state byte estimate per trainable parameter;
 schedulers omit it. A parameter has a label, type (`boolean`, `integer`,
 `number`, `text` or `choice`) and default, with optional numeric `min`/`max`
@@ -300,3 +300,57 @@ both hooks received completed-step indices 0, 1 and 2, and the adapter exported.
 CPU checks verified the native curve, gradient scaling, independent selection,
 restoration on exception and changed-code rejection. Existing job translations
 matched the previous release across 3,360 configurations.
+
+## Adapt a training adapter architecture
+
+Use the native Kohaku adapter Kind registry and LyCORIS construction path;
+do not fork the training driver. Inspect the pinned trainer's
+kohakumoss/adapters/kinds/record.py, kinds/lowrank.py, build/config.py and
+train/adapter_set.py. Built-in LoRA, LoHa and LoKr remain ordinary target types.
+
+Place a manifest of kind adapter in adapters/custom_<id>. The Python
+module exports build_adapter_kind(name), returning a native Kind with
+name=name, algos={name:name}, a new LycorisBaseModule subclass, its
+diff_weight implementation, and an explicit comfy_tensors implementation.
+Reuse native Kind fields and module code when applicable. The adapter class
+constructor accepts manifest options as keywords in addition to the normal
+LyCORIS constructor arguments. Rank, alpha, targets, placement, optimizer,
+checkpoint and export remain owned by the native trainer.
+The host registers only the selected unique name and module class in the
+native registries and extends the native validation allowlist for that name.
+Neither built-ins nor their constructors are replaced.
+
+The [native LoHa initialization example](../examples/custom_components/adapters/custom_native_loha_init/implementation.py)
+inherits Kohaku's LoHa record and LyCORIS module and adjusts the initial
+nonzero factors. Its export is ordinary LoHa, not a new unsupported Comfy
+tensor format. More novel architectures must define mathematically
+equivalent Comfy tensors (such as an exact dense diff where appropriate)
+and demonstrate the equivalence. A valid training checkpoint alone does
+not prove that an inference format understands the new representation.
+
+Refresh local components under Target Type and select the custom adapter.
+The selected code fingerprint and constructor options are in the native
+ALGO_KWARGS and strict checkpoint recipe. Keep the same source and options
+when resuming. A raw native checkpoint using a custom name requires the
+same registered implementation to reconstruct it; use the verified Toolkit
+workflow rather than expecting an unmodified native CLI to load that name.
+
+API 1 is for deterministic rank-based MOSS Base adapters, with ordinary
+BF16 non-fused batch-one training and Comfy export. Additional stateful
+or rankless algorithms, full-weight fine-tuning, text adapters, and extra
+objectives need a separate verified contract. A third-party implementation
+may use more memory than the tested examples; begin with a small job.
+
+### Verified adapter example
+
+The CPU proof uses the native MossLinear, Kind, adapter set and optimizer.
+It verifies a nonzero gradient, changed trainable weights, exact next-update
+continuation after restore, and that the LoHa tensor formula agrees with
+the native learned weight delta. Changing the component source is rejected
+and native LoHa's registry entry is untouched. A three-update, 256px Base
+queue job on RTX 3090 constructed 252 custom adapter modules, paused,
+resumed and exported a Comfy adapter. The previous 3,360 built-in
+configuration translations remained unchanged.
+
+All 1,260 exported GPU tensors also matched the final raw checkpoint after
+conversion to the export dtype.

@@ -10,7 +10,7 @@ from skins.aitk_errors import UnsupportedSettings
 
 KINDS = {"optimizer": "optimizers", "scheduler": "schedulers",
          "timestep": "timesteps", "weighting": "weightings", "loss": "losses",
-         "caption": "captions", "dataset": "datasets", "planner": "planners", "mask": "masks", "conditioning": "conditioning", "update": "updates"}
+         "caption": "captions", "dataset": "datasets", "planner": "planners", "mask": "masks", "conditioning": "conditioning", "update": "updates", "adapter": "adapters"}
 NAME = re.compile(r"custom_[a-z][a-z0-9_]{0,47}\Z")
 FIELD = re.compile(r"[a-z][a-z0-9_]{0,47}\Z")
 RESERVED = {"component_sha256", "lr", "betas", "eps", "weight_decay", "device",
@@ -80,6 +80,9 @@ def read_component(kind, name, *, root=None):
         raise UnsupportedSettings("Custom fields must be an object of at most 32 entries")
     for field, rule in fields.items():
         if (not isinstance(field,str) or not FIELD.fullmatch(field) or field in RESERVED or
+                (kind=="adapter" and field in {"lora_name","org_module","lora_dim","alpha","dropout","rank_dropout",
+                  "module_dropout","multiplier","network_module","use_tucker","bypass_mode","weight_decompose",
+                  "wd_on_out","rescaled","train_norm","conv_lora_dim","conv_alpha","use_scalar","rs_lora"}) or
                 not isinstance(rule,dict) or set(rule) - {"type","label","default","min","max","choices"} or
                 rule.get("type") not in ("number","integer","boolean","choice","text") or
                 not isinstance(rule.get("label"),str) or "default" not in rule):

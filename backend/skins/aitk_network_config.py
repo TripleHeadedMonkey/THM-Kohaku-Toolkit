@@ -3,6 +3,7 @@
 import math
 from pathlib import Path
 from skins.aitk_errors import UnsupportedSettings
+from custom_components import is_custom, custom_settings
 
 
 def network_settings(process, errors):
@@ -24,11 +25,13 @@ def network_settings(process, errors):
         errors.append('Adapter neuron dropout must be between zero and one (exclusive)')
         neuron_dropout=0.
     for key in sorted(set(network) - {'type', 'linear', 'linear_alpha', 'conv', 'conv_alpha', 'lokr_full_rank', 'lokr_factor', 'network_kwargs', 'pretrained_lora_path', 'rank', 'alpha',
-                                       'dropout','transformer_only','old_lokr_format'}):
+                                       'dropout','transformer_only','old_lokr_format','adapter_component_params'}):
         errors.append('Unmapped network setting: ' + key)
     algo = network.get('type')
-    if algo not in ('lora', 'loha', 'lokr', 'full'):
+    if not is_custom(algo) and algo not in ('lora', 'loha', 'lokr', 'full'):
         errors.append('Adapter type is not supported by this draft')
+    if not is_custom(algo) and network.get('adapter_component_params'):
+        errors.append('Local adapter settings require a selected custom adapter')
     init_lora = network.get('pretrained_lora_path')
     if init_lora not in (None, ''):
         if (not isinstance(init_lora, str) or Path(init_lora).suffix.lower()!='.safetensors'
@@ -65,6 +68,11 @@ def network_settings(process, errors):
 def lokr_settings(
     algo, network, errors, draft,
 ):
+    if is_custom(algo):
+        try:
+            draft['ALGO_KWARGS']=custom_settings('adapter',algo,network.get('adapter_component_params') or {})
+        except UnsupportedSettings as exc:
+            errors.append(str(exc))
     if algo == 'lokr':
         factor = network.get('lokr_factor', -1)
         full = network.get('lokr_full_rank', False)

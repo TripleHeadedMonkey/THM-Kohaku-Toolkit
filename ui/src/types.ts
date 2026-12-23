@@ -65,6 +65,7 @@ export interface GPUApiResponse {
 
 export interface NetworkConfig {
   type: string;
+  adapter_component_params?: Record<string, unknown>;
   pretrained_lora_path?: string;
   dropout?: number;
   linear: number;

@@ -509,7 +509,7 @@ def inspect_job(job):
             if key not in draft:
                 errors.append(f'{key} must be explicitly configured')
         dim, alpha = draft.get('DIM'), draft.get('ALPHA')
-        if (draft.get('ALGO') not in ('lora', 'loha', 'lokr', 'full') or type(dim) is not int or dim < 1
+        if ((not is_custom(draft.get('ALGO')) and draft.get('ALGO') not in ('lora', 'loha', 'lokr', 'full')) or type(dim) is not int or dim < 1
                 or type(alpha) not in (int, float) or not math.isfinite(alpha) or alpha <= 0):
             errors.append('Choose LoRA, LoHa, LoKr, or the verified Full Model profile')
         if train and not is_custom(draft.get('OPTIMIZER')) and draft.get('OPTIMIZER') not in ('prodigy','automagic3','adam','adam8bit','adamw','adamw8bit',*EXTRA_OPTIMIZERS):
@@ -639,12 +639,16 @@ def inspect_job(job):
                                                     or loss_cap or sample_loss or dynamic_recovery))
         if custom_hooks:
             training_features['custom_training_hooks']=custom_hooks
+        from custom_adapter_components import adapter_profile_errors
+        custom_adapter=is_custom(algo)
+        if custom_adapter:
+            errors.extend(adapter_profile_errors(draft,network,training_features,raw_train,ordinary=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile))
         custom_opt=is_custom(draft.get('OPTIMIZER'))
         custom_schedule=is_custom((draft.get('SCHEDULE') or {}).get('mode'))
         custom_sampler=is_custom(raw_train.get("timestep_type"))
         custom_loss=is_custom(raw_train.get("loss_type"))
         custom_weighting=is_custom(raw_train.get("weighting_component"))
-        if custom_opt or custom_schedule or custom_sampler or custom_loss or custom_weighting or custom_data or custom_hooks:
+        if custom_opt or custom_schedule or custom_sampler or custom_loss or custom_weighting or custom_data or custom_hooks or custom_adapter:
             # v1 exposes ordinary native non-fused adapters; other runtime
             # profiles must be deliberately verified, not silently rewritten.
             if (arch not in ('moss_image','moss_image:base') or edit_mode or full_profile

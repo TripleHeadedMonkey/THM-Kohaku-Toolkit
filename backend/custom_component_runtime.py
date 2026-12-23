@@ -52,6 +52,8 @@ def _implementation(kind,name,options,registry_names):
     return module,spec
 
 def register_selected(settings):
+    from custom_adapter_components import register_adapter
+    register_adapter(settings)
     register_objectives(settings)
     register_data_components(settings)
     optimizer=settings.get("OPTIMIZER")

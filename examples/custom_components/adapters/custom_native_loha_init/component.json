@@ -1,0 +1,16 @@
+{
+  "api": 1,
+  "name": "custom_native_loha_init",
+  "kind": "adapter",
+  "label": "Native LoHa initialization adapter",
+  "description": "Reuse native LoHa with adjustable nonzero factor initialization; exports normal LoHa tensors.",
+  "fields": {
+    "init_gain": {
+      "type": "number",
+      "label": "Initialization gain",
+      "default": 0.75,
+      "min": 0.1,
+      "max": 2
+    }
+  }
+}

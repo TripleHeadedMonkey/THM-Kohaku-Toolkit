@@ -33,7 +33,7 @@ def main():
             assert {(s["kind"],s["name"]) for s in result["components"]}=={
                 ("optimizer","custom_native_adamw"),("scheduler","custom_linear"),
                 ("timestep","custom_native_uniform"),("weighting","custom_sigma_blend"),("loss","custom_native_huber"),
-                ("caption","custom_caption_prefix"),("dataset","custom_folder_scope"),("planner","custom_native_crop"),("mask","custom_alpha_provider"),("conditioning","custom_native_contrast"),("update","custom_periodic_loss_scale")}
+                ("caption","custom_caption_prefix"),("dataset","custom_folder_scope"),("planner","custom_native_crop"),("mask","custom_alpha_provider"),("conditioning","custom_native_contrast"),("update","custom_periodic_loss_scale"),("adapter","custom_native_loha_init")}
             assert_rejected(lambda: read_component("optimizer","../not_allowed"))
             assert_rejected(lambda: custom_settings("optimizer","custom_native_adamw",{"amsgrad":1}))
             assert_rejected(lambda: custom_settings("scheduler","custom_linear",{"start_factor":2}))
@@ -236,6 +236,74 @@ def main():
             assert_rejected(lambda:load_hooks(specs))
             hook_src.write_bytes(orig)
             print("Independent conditioning/update contracts, native curve, gradient and scope restoration passed")
+            # Native adapter construction, trainable tensors, exact continuation and Comfy delta.
+            from kohakumoss.adapters.build.config import AdapterConfig
+            from kohakumoss.adapters.build.apply import apply
+            from kohakumoss.adapters.kinds import BY_ALGO, BY_MODULE
+            from kohakumoss.adapters.export.convert import comfy
+            from lycoris.wrapper import network_module_dict
+            ajob=copy.deepcopy(job)
+            ap=ajob["config"]["process"][0]
+            ap["datasets"]=[{"folder_path":str(mask_images),"caption_ext":"txt","resolution":[256]}]
+            ap["train"]={**basic,"dtype":"bf16","disable_sampling":True}
+            ap["network"].update(type="custom_native_loha_init",adapter_component_params={"init_gain":.75})
+            plan=inspect_job(ajob)
+            assert plan["ready"],plan["errors"]
+            assert plan["compat"]["strict_resume_recipe"]
+            assert plan["draft"]["ALGO"]=="custom_native_loha_init"
+            adapter_options=plan["draft"]["ALGO_KWARGS"]
+            native_before=BY_ALGO["loha"]
+            register_selected(plan["draft"])
+            assert BY_ALGO["loha"] is native_before
+            assert BY_MODULE[native_before.module] is native_before
+            assert network_module_dict["loha"] is native_before.module
+            from kohakumoss.model.linear import MossLinear
+            class Tiny(torch.nn.Module):
+                def __init__(self):
+                    super().__init__()
+                    self.proj=MossLinear(8,8,bias=False)
+                    with torch.no_grad():
+                        self.proj.weight.uniform_(-.2,.2)
+                def forward(self,x):
+                    return self.proj(x)
+            def make_adapter():
+                torch.manual_seed(123)
+                net=Tiny().requires_grad_(False)
+                cfg=AdapterConfig(algo="custom_native_loha_init",algo_kwargs=adapter_options,
+                                  preset={"target_name":["proj"]},dim=2,alpha=2,backend="torch")
+                adapter=apply(net,cfg)
+                opt=torch.optim.AdamW(list(adapter.trainable_params()),lr=.003)
+                return net,adapter,opt
+            x=torch.arange(8,dtype=torch.float32).reshape(1,8)/8
+            def update_adapter(net,adapter,opt):
+                opt.zero_grad()
+                value=(net(x)-1).square().sum()
+                value.backward()
+                assert any(p.grad is not None and p.grad.abs().sum()>0 for p in adapter.trainable_params())
+                opt.step()
+            net,adapter,opt=make_adapter()
+            initial=adapter.state_dict()
+            update_adapter(net,adapter,opt)
+            learned=adapter.state_dict()
+            assert any(not torch.equal(learned[k],initial[k]) for k in learned)
+            optim=copy.deepcopy(opt.state_dict())
+            update_adapter(net,adapter,opt)
+            net2,adapter2,opt2=make_adapter()
+            adapter2.load_state_dict(learned)
+            opt2.load_state_dict(optim)
+            update_adapter(net2,adapter2,opt2)
+            assert all(torch.equal(v,adapter2.state_dict()[k]) for k,v in adapter.state_dict().items())
+            target=adapter.targets[0]
+            tensors=comfy(target)
+            delta=(tensors["hada_w1_a"]@tensors["hada_w1_b"])*(tensors["hada_w2_a"]@tensors["hada_w2_b"])
+            delta=delta*(float(tensors["alpha"])/tensors["hada_w1_b"].shape[0])
+            assert torch.allclose(delta,target.record.diff_weight(target),atol=1e-6,rtol=1e-5)
+            adsource=root/"adapters"/"custom_native_loha_init"/"implementation.py"
+            old=adsource.read_bytes()
+            adsource.write_bytes(old+b"\n# edited\n")
+            assert_rejected(lambda:register_selected(plan["draft"]))
+            adsource.write_bytes(old)
+            print("Native custom adapter, exact optimizer resume, exported LoHa delta and unchanged built-ins passed")
             from skins.resume_recipe import resume_recipe
             fingerprint=resume_recipe(settings,{})
             src.write_bytes(src.read_bytes()+b"# edited\n")

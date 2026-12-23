@@ -46,3 +46,6 @@ kohaku_host_settings.json
 
 /custom_components/updates/*
 !/custom_components/updates/README.md
+
+/custom_components/adapters/*
+!/custom_components/adapters/README.md

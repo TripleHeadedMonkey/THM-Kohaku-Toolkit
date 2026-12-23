@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/formInputs';
 import { NumberInput } from '@/components/formInputs';
 import TargetNameField from './TargetNameField';
 import type { JobConfig } from '@/types';
+import { CustomComponentFields, isCustomComponent, useCustomComponents } from './CustomComponentOptions';
 
 type Props = {
   jobConfig: JobConfig;
@@ -22,6 +23,7 @@ type Props = {
 };
 
 export default function TargetJobCard({ jobConfig, setJobConfig, runId, disableSections, isVideoModel, officialMossEdit, isMoss, mossProcess, intelProfile, arcFullExperimental, arcFullProbe }: Props) {
+  const local=useCustomComponents("adapter",mossProcess.network?.type);
   return (
     <Card title="Target">
       <SelectInput
@@ -29,8 +31,10 @@ export default function TargetJobCard({ jobConfig, setJobConfig, runId, disableS
         value={jobConfig.config.process[0].network?.type ?? 'lora'}
         onChange={value => {
           const network = jobConfig.config.process[0].network;
-          const updated = value === 'lora' ? {...network, type:value}
-            : {...network, type:value, dropout:undefined, pretrained_lora_path:undefined};
+          const selected=local.components.find(c=>c.name===value);
+          const adapterParams=selected ? {component_sha256:selected.sha256} : undefined;
+          const updated = value === 'lora' ? {...network, type:value, adapter_component_params:adapterParams}
+            : {...network, type:value, adapter_component_params:adapterParams, dropout:undefined, pretrained_lora_path:undefined};
           if (value === 'full' && intelProfile) {
             const options = {...mossProcess.kohaku_options};
             delete options.LOW_VRAM_FULL;
@@ -66,6 +70,7 @@ export default function TargetJobCard({ jobConfig, setJobConfig, runId, disableS
           { value: 'lora', label: 'LoRA' },
               { value: 'loha', label: 'LoHa' },
           { value: 'lokr', label: 'LoKr' },
+          ...(isMoss && !officialMossEdit && !intelProfile ? local.options : []),
           ...(intelProfile
             ? (isMoss && !officialMossEdit && (!runId || arcFullExperimental || arcFullProbe)
               ? [{ value: 'full', label: 'Full Model (Intel XPU, experimental)' }] : [])
@@ -73,6 +78,9 @@ export default function TargetJobCard({ jobConfig, setJobConfig, runId, disableS
               ? [{ value: 'full', label: 'Full Model (BF16 Adafactor)' }] : [])),
         ]}
       />
+      {isMoss && !officialMossEdit && !intelProfile && <CustomComponentFields component={local.component} selected={mossProcess.network?.type}
+        errors={local.errors} values={mossProcess.network?.adapter_component_params ?? {}} refresh={local.refresh}
+        onChange={(key,value)=>setJobConfig(value, 'config.process[0].network.adapter_component_params.'+key)} />}
       {(arcFullExperimental || arcFullProbe) && (
         <div className="space-y-2 text-xs text-gray-400">
           <p>Experimental Intel XPU Full Model: plain PyTorch with system-memory offloading.
@@ -176,7 +184,7 @@ export default function TargetJobCard({ jobConfig, setJobConfig, runId, disableS
         />
         </>
       )}
-      {(jobConfig.config.process[0].network?.type == 'lora' || jobConfig.config.process[0].network?.type == 'loha') && (
+      {jobConfig.config.process[0].network && (jobConfig.config.process[0].network?.type == 'lora' || jobConfig.config.process[0].network?.type == 'loha' || isCustomComponent(mossProcess.network?.type)) && (
         <>
           <NumberInput
             label="Linear Rank"

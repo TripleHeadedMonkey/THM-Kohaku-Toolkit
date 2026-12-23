@@ -4,7 +4,7 @@ Start with [the timestep sampler walkthrough](EXTENDING_TIMESTEPS.md). It traces
 a working option from the job form to the trainer, gives you a runnable CPU check,
 and shows what to change when developing a sampler of your own.
 
-For local optimizer, scheduler, timestep, weighting, loss, caption, dataset source, planner, mask-provider, conditioning and update-loss drop-ins, start with the [local component guide](CUSTOM_COMPONENTS.md). Other component families use explicit source extension points; only the documented contracts are discoverable. Contributors add or
+For local optimizer, scheduler, timestep, weighting, loss, caption, dataset source, planner, mask-provider, conditioning, update-loss and adapter-kind drop-ins, start with the [local component guide](CUSTOM_COMPONENTS.md). Other component families use explicit source extension points; only the documented contracts are discoverable. Contributors add or
 extend code in the Toolkit or its pinned trainer and test it through the standard
 job path. A job file supplies data and settings; it cannot register Python code.
 
