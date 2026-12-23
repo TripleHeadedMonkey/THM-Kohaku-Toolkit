@@ -13,7 +13,8 @@ from feature_presets import (
  SIGNED_COEFFICIENT, SIGNED_TARGET_WIDTH, SIGNED_TARGET_SEED, SUBJECT_BOOST_STRENGTH,
 )
 from signed_target_manifest import SignedSlot, load_signed_targets
-from signed_resume import KEY as RESUME_KEY, audit_summary, input_identity, resume_offset
+from signed_resume import audit_summary, input_identity, resume_offset
+from scheduled_caption_hooks import call_caption_route
 
 def read(path):
  return json.loads(path.read_text(encoding='utf-8-sig'))
@@ -49,8 +50,8 @@ def choose(row, n, name_only=False):
   name=row.get('name')
   if not name or not __import__('re').fullmatch(r'/@[a-z0-9_]+/\s*',name):raise ValueError('missing verified name for selected slot')
   return dict(full=name.strip(),condensed='',tags='',trigger='')
- # Retain 40:20:40 total per ordinary update. Rotate the two short loads
- # through the four standalone contextual cuts without duplicating images.
+ # Rotate the shorter contextual cuts without duplicating images. The job
+ # caption-priority schedule determines the actual relative training weights.
  return dict(full=row['master'].strip(),condensed=row.get(('action_pose','scene')[n%2],'').strip(),
              tags=row.get(('form_texture','mode')[n%2],'').strip(),trigger='')
 def preflight(CFG,BANK,PLAN, *, native_priority=False):
@@ -91,17 +92,6 @@ def guard_run_directory(run_dir, resume, *, claimed_job=False):
  if checkpoints.exists() or any(run_dir.glob('*.safetensors')):
   raise ValueError('This job already has training output; choose its verified checkpoint to resume')
 
-def call_caption_route(call, stepper, batch, denom, step, *, name_only):
- """Name-only replaces the caption mix, without changing the next update."""
- if not name_only:
-  return call(stepper,batch,denom,step)
- priority=stepper.caption_priority
- try:
-  stepper.caption_priority=None
-  return call(stepper,batch,denom,step)
- finally:
-  stepper.caption_priority=priority
-
 def run(CFG,BANK,PLAN,plan_path,dataset,mask_cache,target_manifest, *, coefficient=SIGNED_COEFFICIENT,
         native_priority=False, mask_strength=SUBJECT_BOOST_STRENGTH, claimed_job=False):
  from PIL import Image
@@ -135,88 +125,22 @@ def run(CFG,BANK,PLAN,plan_path,dataset,mask_cache,target_manifest, *, coefficie
   audit=audit.with_stem(audit.stem+'-'+uuid4().hex)
  def record(d):
   with audit.open('a',encoding='utf-8') as fp:fp.write(json.dumps(d)+'\n')
- def materialized(self,index,rank=0,world=1):
-  assert rank==0 and world==1
-  q=PLAN[index]; stem=q['stem']
-  item,=self.planner.plan(index,rank,world).items
-  assert Path(self.catalog[item.row_id].locator).stem==stem,'Planned row changed'
-  split=bool(c.get('CAPTION_PRIORITY_SCHEDULE'))
-  selected=q['name_only'] or index in negs
-  replace_priority=split and (not native_priority or selected)
-  if not (replace_priority or selected):
-   return materialize(self,index,rank,world)
-  variants=choose(BANK[stem],index,q['name_only'])
-  old_variants,old_caption,old_drop,fill=(self.priority_variants,self.occurrence_caption,self._drop,self._fill_latents)
-  try:
-   if replace_priority:
-    if native_priority and not q['name_only']:
-     self.priority_variants=lambda *args: (old_variants(*args)|{'full':variants['full']})
-    else:
-     self.priority_variants=lambda *_:variants
-   if selected:
-    self.occurrence_caption=lambda *_:variants['full']
-    self._drop=lambda *_:False
-   hb=materialize(self,index,rank,world)
-   assert hb.ids.numel()==1 and (not selected or not bool(hb.text_drop[0]))
-   if q['name_only']:hb.priority_prompts=None
-   if index in negs:
-    self._fill_latents=make_target_fill({stem:negs[index]})
-    aux=materialize(self,index,rank,world)
-    aux.priority_prompts=None; hb.generated_aux=aux
-   return hb
-  finally:
-   self.priority_variants,self.occurrence_caption,self._drop,self._fill_latents=(old_variants,old_caption,old_drop,fill)
- def to_device(self,hb):
-  db=device_batch(self,hb);aux=getattr(hb,'generated_aux',None)
-  db.generated_aux=device_batch(self,aux) if aux is not None else None
-  return db
- def lock_noise(self,batch,step):
-  if step not in negs:return noise(self,batch,step)
-  proof={}
-  p=matched_noise(self,noise,batch,step,proof)
-  proof['sigma']=fingerprint(p.sigma);self._myth_pos_noise=(step,proof)
-  return p
- def invoke(self,batch,denom,step=0):
-  if PLAN[step]['name_only']:
-   batch.character_views=[]
-   batch._thm_subject_views=[]
-  out=call_caption_route(call,self,batch,denom,step,name_only=PLAN[step]["name_only"])
-  self._myth_neg=(batch.generated_aux,step) if getattr(batch,'generated_aux',None) is not None else None
-  q=PLAN[step]
-  record(dict(update=step+1,stem=q['stem'],name_only=q['name_only'],signed=step in negs,kind='route'))
-  return out
- def more(self):
-  pair=self._myth_neg;self._myth_neg=None
-  yield from extras(self)
-  if pair is None:return
-  db,step=pair;proof={}
-  p=matched_noise(self,noise,db,step,proof)
-  proof['sigma']=fingerprint(p.sigma)
-  assert self._myth_pos_noise==(step,proof) and p.mask is None and p.reference_latents is None
-  self._myth_pos_noise=None
-  self.pre_forward(p.sigma,p.seq,step)
-  with self.autocast():prediction=self._predict(p)
-  loss=self.loss(prediction,p,self.denominator(db))
-  val=float(loss.detach());assert math.isfinite(val)
-  record(dict(update=step+1,kind='signed',coefficient=coefficient,loss=val,shared_noise=proof))
-  yield 'caption_generated',coefficient*loss
- def only(self,batch,p,denom,step):
-  if not PLAN[step]['name_only']:return composite(self,batch,p,denom,step)
-  self._priority_state=None
-  assert not getattr(batch,'character_views',()) and p.mask is None and p.reference_latents is None
-  with self.autocast():prediction=self._predict(p)
-  loss=self.loss(prediction,p,denom)
-  assert math.isfinite(float(loss.detach()))
-  return StepOut(loss,denom,{'loss_task':loss.detach(),'sigma_mean':p.sigma.mean()})
- def identity(self):
-  return (recipe(self) or {})|{'lovecraft_subject_schedule':sha(plan_path), RESUME_KEY:identity_hash,
-          'signed_targets_manifest':sha(target_manifest) if target_manifest is not None else None,
-          'caption_mapping':('full 40; rotate action/scene 20; rotate form/mode 40; verified name-only slots' if c.get('CAPTION_PRIORITY_SCHEDULE') else 'native ordinary captions; exact captions for scheduled slots')}
- MossDataset.materialize,DeviceBatcher.__call__,TrainStep.__call__,TrainStep._composite,TrainStep.priority_losses,TrainStep.contrast_recipe,TrainStep.noise=materialized,to_device,invoke,only,more,identity,lock_noise
- try:
+ from scheduled_caption_hooks import materialization_hook, device_aux_hook, caption_route_hook, name_only_composite_hook
+ from scheduled_signed_hooks import noise_hook, signed_loss_hook
+ from scheduled_checkpoint_hook import checkpoint_recipe_hook
+ from scheduled_hook_scope import installed_hooks
+ patches=(
+  (MossDataset,'materialize',materialization_hook(materialize,PLAN,BANK,c,negs,native_priority,choose,make_target_fill)),
+  (DeviceBatcher,'__call__',device_aux_hook(device_batch)),
+  (TrainStep,'__call__',caption_route_hook(call,PLAN,negs,record)),
+  (TrainStep,'_composite',name_only_composite_hook(composite,PLAN,StepOut)),
+  (TrainStep,'priority_losses',signed_loss_hook(extras,coefficient,record,noise,matched_noise,fingerprint)),
+  (TrainStep,'contrast_recipe',checkpoint_recipe_hook(recipe,sha,plan_path,identity_hash,target_manifest,c)),
+  (TrainStep,'noise',noise_hook(noise,negs,matched_noise,fingerprint)),
+ )
+ with installed_hooks(patches):
   ctx=subject_boost_context(mask_cache,dataset,strength=mask_strength) if mask_cache is not None else nullcontext()
   with ctx:state=entry.run(c)
- finally:MossDataset.materialize,DeviceBatcher.__call__,TrainStep.__call__,TrainStep._composite,TrainStep.priority_losses,TrainStep.contrast_recipe,TrainStep.noise=materialize,device_batch,call,composite,extras,recipe,noise
  assert state.step==state.samples==len(PLAN)
  cp=run_dir/'checkpoints'/f'step_{len(PLAN):08d}'
  assert (cp/'trainable.safetensors').is_file()
