@@ -53,6 +53,7 @@ def _implementation(kind,name,options,registry_names):
 
 def register_selected(settings):
     register_objectives(settings)
+    register_data_components(settings)
     optimizer=settings.get("OPTIMIZER")
     if is_custom(optimizer):
         from kohakumoss.training.optim.optimizers.factory import OPTIMIZERS, STATE_BYTES
@@ -114,6 +115,10 @@ def _register_factory(kind, name, options, registry, export, injected=()):
         if kind=="timestep":
             if not callable(getattr(result,"sample",None)):
                 raise UnsupportedSettings(f"{name} must return a sampler with sample(batch,generator,step)")
+        elif kind in ("caption","dataset","planner"):
+            required={"caption":("render","estimate_chars"),"dataset":("walk","open"),"planner":("plan",)}[kind]
+            if not all(callable(getattr(result,key,None)) for key in required):
+                raise UnsupportedSettings(f"{name} must return a {kind} with {', '.join(required)}")
         elif not callable(result):
             raise UnsupportedSettings(f"{name} must return a callable {kind}")
         return result
@@ -134,3 +139,35 @@ def register_objectives(settings):
     if isinstance(weighting,dict) and is_custom(weighting.get("name")):
         from kohakumoss.diffusion.objective import WEIGHTINGS
         _register_factory("weighting",weighting["name"],{k:v for k,v in weighting.items() if k!="name"},WEIGHTINGS,"build_weighting")
+
+
+def register_data_components(settings):
+    from kohakumoss_data.registry import CAPTIONS, SOURCES, PLANNERS
+    for entry in settings.get("DATASETS") or ():
+        source=entry.get("source")
+        if is_custom(source):
+            options={k:v for k,v in entry.items() if k not in
+                     ("source","path","txt_as","caption","weight","loss_weight","catalog","import_to")}
+            _register_factory("dataset",source,options,SOURCES,"build_source",("path","txt_as"))
+        caption=entry.get("caption")
+        if isinstance(caption,dict) and is_custom(caption.get("template")):
+            _register_factory("caption",caption["template"],{k:v for k,v in caption.items() if k!="template"},CAPTIONS,"build_caption")
+    planner=settings.get("RESOLUTION_MODE")
+    if is_custom(planner):
+        injected=("catalog","geometry","seed","flip","caption_variants","text_len","batching","overlong",
+                  "max_tokens","max_samples","batch_size","balance","reference_tokens")
+        _register_factory("planner",planner,settings.get("PLANNER_KWARGS"),PLANNERS,"build_planner",injected)
+
+
+def load_mask_provider(name,options):
+    module,spec=_implementation("mask",name,options,())
+    if module is None:
+        module=sys.modules[f"_thm_component_mask_{name}_{spec['sha256'][:12]}"]
+    builder=getattr(module,"build_mask_provider",None)
+    if not callable(builder):
+        raise UnsupportedSettings(f"{name} must export build_mask_provider")
+    provider=builder(**{k:v for k,v in options.items() if k!="component_sha256"})
+    if not callable(provider):
+        raise UnsupportedSettings(f"{name} must return a callable mask provider")
+    _LOADED[("mask",name)]=spec["sha256"]
+    return provider

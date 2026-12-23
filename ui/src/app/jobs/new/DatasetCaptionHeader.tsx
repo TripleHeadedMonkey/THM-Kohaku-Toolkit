@@ -1,15 +1,25 @@
 import { TextInput, Checkbox, NumberInput } from '@/components/formInputs';
 import type { JobConfig } from '@/types';
+import DataComponentSelector from './DataComponentSelector';
 import SubjectBoostOptions from './SubjectBoostOptions';
 type Props = {
   dataset: JobConfig['config']['process'][number]['datasets'][number];
   i: number;
   setJobConfig: (value: any, key: string) => void;
+  customDataAllowed: boolean;
 };
 
-export default function DatasetCaptionHeader({ dataset, i, setJobConfig }: Props) {
+export default function DatasetCaptionHeader({ dataset, i, setJobConfig, customDataAllowed }: Props) {
   return (
     <>
+      {customDataAllowed && <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <DataComponentSelector kind="dataset" label="Dataset source" selected={dataset.dataset_component} values={dataset.dataset_component_params}
+          setSelected={(value,params) => setJobConfig({...dataset,dataset_component:value,dataset_component_params:params}, `config.process[0].datasets[${i}]`)}
+          setField={(name,value) => setJobConfig(value, `config.process[0].datasets[${i}].dataset_component_params.${name}`)} />
+        <DataComponentSelector kind="caption" label="Caption template" selected={dataset.caption_component} values={dataset.caption_component_params}
+          setSelected={(value,params) => setJobConfig({...dataset,caption_component:value,caption_component_params:params}, `config.process[0].datasets[${i}]`)}
+          setField={(name,value) => setJobConfig(value, `config.process[0].datasets[${i}].caption_component_params.${name}`)} />
+      </div>}
       <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-3">
         <TextInput label="Caption file extension" value={dataset.caption_ext || 'txt'}
           onChange={value => setJobConfig(value || '', `config.process[0].datasets[${i}].caption_ext`)} />

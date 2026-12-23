@@ -219,6 +219,11 @@ class KohakuMossEngine:
             if stop or requeue:
                 if arc_smoke or not settings.get('RESUME'):
                     raise RequestedStop(None)
+        if compat.get("custom_mask_provider"):
+            from custom_mask_provider import prepare as prepare_custom_masks
+            policies=prepare_custom_masks(settings,compat["custom_mask_provider"],self.progress_store)
+            # Include mask contents in the strict checkpoint identity.
+            compat=compat|{"external_mask_policies":policies}
         cuts, cut_hook = None, nullcontext()
         if compat.get('reviewed_caption_cuts'):
             from caption_cuts import fingerprint, load, use_cuts

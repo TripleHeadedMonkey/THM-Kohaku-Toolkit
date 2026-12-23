@@ -2,6 +2,7 @@ import { defaultDatasetConfig } from './jobConfig';
 import { objectCopy } from '@/utils/basic';
 import Card from '@/components/Card';
 import DatasetJobRow from './DatasetJobRow';
+import DataComponentSelector from './DataComponentSelector';
 import { X } from 'lucide-react';
 import { FlipHorizontal2 } from 'lucide-react';
 import { FlipVertical2 } from 'lucide-react';
@@ -26,11 +27,16 @@ type Props = {
 };
 
 export default function DatasetsJobCard({ jobConfig, setJobConfig, datasetOptions, modelArch, officialMossEdit, isMoss }: Props) {
+  const train=jobConfig.config.process[0].train;
   const prioritySchedule = jobConfig.config.process[0].kohaku_options?.CAPTION_PRIORITY_SCHEDULE;
   const hasCaptionPriority = Array.isArray(prioritySchedule) && prioritySchedule.length > 0;
   return (
     <Card title="Datasets">
       <KohakuOptions group="dataset" jobConfig={jobConfig} setJobConfig={setJobConfig} />
+      {isMoss && !officialMossEdit && jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING !== true &&
+        <DataComponentSelector kind="planner" label="Dataset resolution and crop planner" selected={train.planner_component} values={train.planner_component_params}
+          setSelected={(value,params)=>setJobConfig({...train,planner_component:value,planner_component_params:params},'config.process[0].train')}
+          setField={(name,value)=>setJobConfig(value,'config.process[0].train.planner_component_params.'+name)} />}
       {!officialMossEdit && jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING !== true &&
        jobConfig.config.process[0].datasets.length > 1 &&
         <SelectInput label="Pool datasets" className="py-2"

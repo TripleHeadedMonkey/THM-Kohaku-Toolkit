@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Checkbox, FormGroup, NumberInput, SelectInput } from '@/components/formInputs';
+import { Checkbox, FormGroup, NumberInput, SelectInput, TextInput } from '@/components/formInputs';
 
-type Field = { type: 'number' | 'integer' | 'boolean' | 'choice'; label: string; default: number | string | boolean; min?: number; max?: number; choices?: string[] };
-export type CustomComponent = { name: string; kind: 'optimizer' | 'scheduler' | 'timestep' | 'weighting' | 'loss'; label: string; description?: string; fields: Record<string, Field>; sha256: string };
+type Field = { type: 'number' | 'integer' | 'boolean' | 'choice' | 'text'; label: string; default: number | string | boolean; min?: number; max?: number; choices?: string[] };
+export type CustomComponent = { name: string; kind: 'optimizer' | 'scheduler' | 'timestep' | 'weighting' | 'loss' | 'caption' | 'dataset' | 'planner' | 'mask'; label: string; description?: string; fields: Record<string, Field>; sha256: string };
 type Catalog = { components: CustomComponent[]; errors: string[] };
 export const isCustomComponent = (name: unknown): name is string => typeof name === 'string' && name.startsWith('custom_');
 
@@ -46,6 +46,7 @@ export function CustomComponentFields({ component, selected, errors, values, onC
     {Object.entries(component.fields).map(([key, field]) => {
       const value = values[key] ?? field.default;
       if (field.type === 'boolean') return <Checkbox key={key} label={field.label} checked={Boolean(value)} onChange={v => onChange(key, v)} />;
+      if (field.type === 'text') return <TextInput key={key} label={field.label} value={String(value)} onChange={v => onChange(key,v ?? '')} />;
       if (field.type === 'choice') return <SelectInput key={key} label={field.label} value={String(value)}
         options={(field.choices ?? []).map(choice => ({ value: choice, label: choice }))} onChange={v => onChange(key,v)} />;
       return <NumberInput key={key} label={field.label} min={field.min} max={field.max} step={field.type === 'integer' ? 1 : undefined}

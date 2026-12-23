@@ -88,6 +88,12 @@ export interface SaveConfig {
 }
 
 export interface DatasetConfig {
+  dataset_component?: string | null;
+  dataset_component_params?: Record<string, unknown>;
+  caption_component?: string | null;
+  caption_component_params?: Record<string, unknown>;
+  mask_component?: string | null;
+  mask_component_params?: Record<string, unknown>;
   kohaku_pair?: { source_dir?: string; target_dir?: string; caption_dir?: string };
   folder_path: string;
   dataset_path?: string;
@@ -176,6 +182,8 @@ export interface TrainConfig {
   noise_scheduler: string;
   timestep_type: string;
   timestep_component_params?: Record<string, unknown>;
+  planner_component?: string | null;
+  planner_component_params?: Record<string, unknown>;
   weighting_component?: string | null;
   weighting_component_params?: Record<string, unknown>;
   kohaku_stock_timestep_weighting?: 'full_bell' | 'half_bell' | 'weighted' | null;

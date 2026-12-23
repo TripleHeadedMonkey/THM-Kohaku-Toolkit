@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 import re
 from ai_element_boost_cache import validate_cache
+from custom_data_components import apply_dataset_components
 
 
 def dataset_settings(process, errors, official_edit, trigger):
@@ -41,6 +42,8 @@ def dataset_settings(process, errors, official_edit, trigger):
     dataset_batch_sizes=[]
     for d in datasets:
         for key in sorted(set(d) - {'folder_path', 'dataset_path','caption_type','batch_size','type','cache_text_embeddings',
+                                   'dataset_component','dataset_component_params','caption_component','caption_component_params',
+                                   'mask_component','mask_component_params',
                                    'resolution', 'caption_ext', 'flip_x', 'flip_y', 'flip_captions', 'caption_upside_down', 'buckets','bucket_tolerance','random_crop','random_scale','scale',
                                    'is_reg', 'prior_reg', 'mask_path', 'kohaku_qwen_mask_cache', 'kohaku_qwen_mask_floor', 'kohaku_subject_boost', 'kohaku_subject_boost_strength', 'controls', 'default_caption', 'trigger_word',
                                    'control_path','control_path_1','control_path_2','control_path_3',
@@ -339,6 +342,7 @@ def dataset_settings(process, errors, official_edit, trigger):
             translated[-1]['caption'] = {'template': 'aitk_default_caption', 'default': default_caption or '', 'trigger': dataset_trigger}
             if is_reg:
                 translated[-1]['caption']['prepend_trigger'] = False
+        apply_dataset_components(d, translated[-1], errors, priority_requested=priority_requested, edit_mode=edit_mode)
     if (len(dropouts) > 1 or len(latent_caches) > 1) and flip_options.get('KANDINSKY_UPSCALE'):
         if flip_options.get('NUM_WORKERS') != 0:
             errors.append('Per-dataset dropout or latent caching with Kandinsky requires NUM_WORKERS=0')

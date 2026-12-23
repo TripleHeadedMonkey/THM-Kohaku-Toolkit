@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "name": "custom_caption_prefix",
+  "kind": "caption",
+  "label": "Natural caption prefix adapter",
+  "description": "Add a configurable prefix or suffix to the native natural-language caption.",
+  "fields": {
+    "prefix": {
+      "type": "text",
+      "label": "Caption prefix",
+      "default": "Illustration. "
+    },
+    "suffix": {
+      "type": "text",
+      "label": "Caption suffix",
+      "default": ""
+    }
+  }
+}

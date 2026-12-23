@@ -46,7 +46,7 @@ export default function DatasetJobRow({ jobConfig, setJobConfig, datasetOptions,
       {!officialMossEdit && jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING !== true &&
         <DatasetGridOptions dataset={dataset}
           update={value => setJobConfig(value, `config.process[0].datasets[${i}]`)} />}
-      <DatasetCaptionHeader dataset={dataset} i={i} setJobConfig={setJobConfig} />
+      <DatasetCaptionHeader dataset={dataset} i={i} setJobConfig={setJobConfig} customDataAllowed={isMoss && !officialMossEdit && jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING !== true} />
       {jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING === true && <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-3">
         <TextInput label="Paired dataset folder or JSONL manifest" value={dataset.folder_path}
           onChange={value => setJobConfig(value || '', `config.process[0].datasets[${i}].folder_path`)} />

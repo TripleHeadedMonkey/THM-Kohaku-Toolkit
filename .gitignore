@@ -32,3 +32,11 @@ kohaku_host_settings.json
 !/custom_components/weightings/README.md
 /custom_components/losses/*
 !/custom_components/losses/README.md
+/custom_components/captions/*
+!/custom_components/captions/README.md
+/custom_components/datasets/*
+!/custom_components/datasets/README.md
+/custom_components/planners/*
+!/custom_components/planners/README.md
+/custom_components/masks/*
+!/custom_components/masks/README.md

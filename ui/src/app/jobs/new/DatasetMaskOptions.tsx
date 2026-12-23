@@ -1,5 +1,6 @@
 import { TextInput, Checkbox, NumberInput } from '@/components/formInputs';
 import type { JobConfig } from '@/types';
+import DataComponentSelector from './DataComponentSelector';
 import SubjectBoostOptions from './SubjectBoostOptions';
 type Props = {
   dataset: JobConfig['config']['process'][number]['datasets'][number];
@@ -13,6 +14,14 @@ type Props = {
 export default function DatasetMaskOptions({ dataset, i, setJobConfig, jobConfig, isMoss, officialMossEdit }: Props) {
   return (
     <>
+      {isMoss && !officialMossEdit && jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING !== true && <div className="mb-4">
+        <DataComponentSelector kind="mask" label="Automatic local mask provider" selected={dataset.mask_component} values={dataset.mask_component_params}
+          setSelected={(value,params) => setJobConfig({...dataset,mask_component:value,mask_component_params:params}, `config.process[0].datasets[${i}]`)}
+          setField={(name,value) => setJobConfig(value, `config.process[0].datasets[${i}].mask_component_params.${name}`)} />
+        {dataset.mask_component && <NumberInput label="Custom mask minimum weight" min={0} max={1}
+          value={dataset.mask_min_value ?? .1}
+          onChange={value=>setJobConfig(value ?? .1,`config.process[0].datasets[${i}].mask_min_value`)} />}
+      </div>}
       {jobConfig.config.process[0].kohaku_options?.EDIT_TRAINING !== true && (
         <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>

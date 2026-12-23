@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "name": "custom_native_crop",
+  "kind": "planner",
+  "label": "Native crop planner adapter",
+  "description": "Choose between Kohaku's native aspect resize, center square and seeded shifted square.",
+  "fields": {
+    "geometry_mode": {
+      "type": "choice",
+      "label": "Native geometry",
+      "default": "square_crop",
+      "choices": [
+        "resize",
+        "square_crop",
+        "shifted_square"
+      ]
+    }
+  }
+}

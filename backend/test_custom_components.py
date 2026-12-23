@@ -32,7 +32,8 @@ def main():
             assert not result["errors"]
             assert {(s["kind"],s["name"]) for s in result["components"]}=={
                 ("optimizer","custom_native_adamw"),("scheduler","custom_linear"),
-                ("timestep","custom_native_uniform"),("weighting","custom_sigma_blend"),("loss","custom_native_huber")}
+                ("timestep","custom_native_uniform"),("weighting","custom_sigma_blend"),("loss","custom_native_huber"),
+                ("caption","custom_caption_prefix"),("dataset","custom_folder_scope"),("planner","custom_native_crop"),("mask","custom_alpha_provider")}
             assert_rejected(lambda: read_component("optimizer","../not_allowed"))
             assert_rejected(lambda: custom_settings("optimizer","custom_native_adamw",{"amsgrad":1}))
             assert_rejected(lambda: custom_settings("scheduler","custom_linear",{"start_factor":2}))
@@ -117,6 +118,75 @@ def main():
             step(q,qo,qs)
             assert torch.equal(p,q)
             assert opt.param_groups[0]["lr"]==qo.param_groups[0]["lr"]
+            # Data extensions use the actual catalog, seeded caption template and planner.
+            from PIL import Image
+            from aitk_bridge import inspect_job
+            from kohakumoss_data.config import DataConfig
+            from kohakumoss_data.dataset import MossDataset
+            images=Path(folder)/"images"
+            (images/"nested").mkdir(parents=True)
+            for f in (images/"one.png",images/"nested"/"two.png"):
+                Image.new("RGB",(320,256),(60,80,100)).save(f)
+                f.with_suffix(".txt").write_text("a test image",encoding="utf-8")
+            data_train={**basic,"planner_component":"custom_native_crop","planner_component_params":{"geometry_mode":"square_crop"},
+                        "disable_sampling":True,"steps":3}
+            data_entry={"folder_path":str(images),"caption_ext":"txt","resolution":[256],
+                        "dataset_component":"custom_folder_scope","dataset_component_params":{"recursive":False},
+                        "caption_component":"custom_caption_prefix","caption_component_params":{"prefix":"Test: ","suffix":"."}}
+            job={"config":{"name":"custom-data-cpu","process":[{"type":"diffusion_trainer",
+                 "model":{"arch":"moss_image:base","name_or_path":"test-model"},
+                 "network":{"type":"lora","linear":4,"linear_alpha":4},"training_folder":str(Path(folder)/"output"),
+                 "datasets":[data_entry],"train":data_train,"save":{"save_every":1,"max_step_saves_to_keep":3,"save_format":"comfy"},
+                 "sample":{"sample_every":0,"sampler":"flowmatch","samples":[]}}]}}
+            plan=inspect_job(job)
+            assert plan["ready"],plan["errors"]
+            assert plan["compat"]["strict_resume_recipe"]
+            ds_settings=plan["draft"]
+            register_selected(ds_settings)
+            cfg=DataConfig.from_knobs(ds_settings)
+            ds=MossDataset(cfg)
+            assert len(ds.catalog)==1
+            assert ds.caption(0,0)=="Test: a test image."
+            expected=ds.planner.plan(0,0,1)
+            assert tuple(ds.planner.targets[0])==(256,256)
+            ds2=MossDataset(cfg)
+            assert ds2.caption(0,0)==ds.caption(0,0) and ds2.planner.plan(0,0,1)==expected
+            del ds, ds2
+            import gc
+            gc.collect()  # release native lazy SQLite catalog handles before Windows deletes the fixture
+            print("Native dataset scan, caption processing, crop planner and deterministic reconstruction passed")
+            from custom_mask_provider import prepare
+            from types import SimpleNamespace
+            mask_images=Path(folder)/"mask_images"
+            mask_images.mkdir()
+            img=Image.new("RGBA",(256,256),(60,80,100,0))
+            img.paste((60,80,100,255),(0,0,128,256))
+            img.save(mask_images/"alpha.png")
+            Image.new("RGB",(256,256),(90,50,80)).save(mask_images/"opaque.png")
+            for f in mask_images.glob("*.png"):
+                f.with_suffix(".txt").write_text("example",encoding="utf-8")
+            mask_job=copy.deepcopy(job)
+            proc=mask_job["config"]["process"][0]
+            proc["train"]={**basic,"dtype":"bf16","disable_sampling":True}
+            proc["datasets"]=[{"folder_path":str(mask_images),"caption_ext":"txt","resolution":[256],
+                               "mask_component":"custom_alpha_provider","mask_component_params":{},"mask_min_value":.1}]
+            mask_plan=inspect_job(mask_job)
+            assert mask_plan["ready"],mask_plan["errors"]
+            provider=mask_plan["compat"]["custom_mask_provider"]
+            mask_settings=mask_plan["draft"]
+            progress=SimpleNamespace(update=lambda **kwargs:None)
+            policies=prepare(mask_settings,provider,progress)
+            cache=Path(policies[0]["folder"])
+            assert (cache/"alpha.png").is_file() and not (cache/"opaque.png").exists()
+            assert prepare({**mask_settings,"RESUME":"checkpoint"},provider,progress)==policies
+            (mask_images/"alpha.txt").write_text("changed",encoding="utf-8")
+            try:
+                prepare({**mask_settings,"RESUME":"checkpoint"},provider,progress)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("changed mask source accepted on resume")
+            print("Native mask cache, skipped mask and changed-source resume rejection passed")
             from skins.resume_recipe import resume_recipe
             fingerprint=resume_recipe(settings,{})
             src.write_bytes(src.read_bytes()+b"# edited\n")

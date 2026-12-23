@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "name": "custom_folder_scope",
+  "kind": "dataset",
+  "label": "Native folder source scope",
+  "description": "Use Kohaku's ordinary folder source with explicit recursive discovery.",
+  "fields": {
+    "recursive": {
+      "type": "boolean",
+      "label": "Include subfolders",
+      "default": true
+    }
+  }
+}

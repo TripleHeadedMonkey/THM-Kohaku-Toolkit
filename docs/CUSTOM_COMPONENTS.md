@@ -23,7 +23,7 @@ built-in algorithm into a plugin.
 1. Install or obtain the implementation you want to adapt. Review it and its
    dependencies; executable Python has the privileges of your account.
 2. In the Toolkit checkout, copy one of the [example folders](../examples/custom_components/)
-   into the corresponding folder under `custom_components/` (optimizers, schedulers, timesteps, weightings, or losses).
+   into the corresponding folder under `custom_components/` (optimizers, schedulers, timesteps, weightings, losses, captions, datasets, planners, or masks).
    Each component is a folder named `custom_<id>`, containing just
    `component.json` and `implementation.py`. You can set the host environment
    variable `KOHAKU_CUSTOM_COMPONENTS` to an absolute alternative root.
@@ -31,7 +31,7 @@ built-in algorithm into a plugin.
    Run `python -B backend/custom_components.py` to see the discovered descriptors.
    Refresh the local component list (or the job editor). The selector and editable settings are generated from
    the manifest; no UI rebuild or core modifications are needed for each component.
-4. Select both components or only one. Validate the job as usual and run a tiny
+4. Select one or several compatible components. Validate the job as usual and run a tiny
    ordinary Base adapter job. Check outputs, then pause and resume. Change
    parameters and start a fresh test; do not change a component during training.
 
@@ -58,10 +58,10 @@ Example optimizer descriptor:
 }
 ```
 
-The folder and name must match. Kinds are `optimizer`, `scheduler`, `timestep`, `weighting`, and `loss`.
+The folder and name must match. Kinds are `optimizer`, `scheduler`, `timestep`, `weighting`, `loss`, `caption`, `dataset`, `planner`, and `mask`.
 `state_bytes` is the optimizer-state byte estimate per trainable parameter;
 schedulers omit it. A parameter has a label, type (`boolean`, `integer`,
-`number` or `choice`) and default, with optional numeric `min`/`max`
+`number`, `text` or `choice`) and default, with optional numeric `min`/`max`
 or a string `choices` list. Do not redeclare the shared job settings
 (`lr`, `betas`, `eps`, `weight_decay`) or native schedule control keys.
 No arbitrary import paths are taken from a job or manifest.
@@ -136,6 +136,55 @@ before construction (e.g. requiring a sampler's minimum sigma below its maximum)
 Keep validation side-effect-free. A stateful sampler or objective needs a
 separate explicit checkpoint integration before it can be supported.
 
+## Adapt captions, dataset sources and crop planners
+
+The data components use Kohaku's existing `CAPTIONS`, `SOURCES` and
+`PLANNERS` registries. Find native contracts in the pinned trainer under
+`src/kohakumoss_data/caption/`, `sources/` and `resolution/`.
+
+| Kind | Python export | Native contract |
+| --- | --- | --- |
+| `caption` | `build_caption(**options)` | Return a template implementing `render(row,rng)` and `estimate_chars(catalog)`. Use the supplied seeded generator and a conservative character estimate. |
+| `dataset` | `build_source(path,txt_as,**options)` | Return a source implementing `walk()` and `open(locator)`. Preserve deterministic ordering, accurate content stamps and original files; use native source classes where available. |
+| `planner` | `build_planner(**kwargs)` (native inputs plus declared options) | Return a native-compatible planner implementing `plan(index,rank,world)`, with the full native planner state and target geometry. Prefer the native planner API for bucketing, crop and seeded augmentation. |
+
+Copy the examples:
+[natural caption prefix](../examples/custom_components/captions/custom_caption_prefix/implementation.py),
+[folder scope](../examples/custom_components/datasets/custom_folder_scope/implementation.py),
+and [native crop planner](../examples/custom_components/planners/custom_native_crop/implementation.py).
+Use Dataset source and Caption template per dataset, and Dataset resolution
+and crop planner for the job. A custom source or caption replaces the matching
+native implementation, not every other feature. A custom planner replaces
+the default native resolution planner, not an independently enabled specialized
+grid.
+
+The v1 data path defaults absent loader workers to zero and scan workers to
+one; explicitly higher counts are rejected because locally imported Python
+components are not guaranteed importable in spawned workers. Catalog identity
+includes source options and file fingerprints. Caption template and planner
+identity are retained in strict checkpoints. Do not change the dataset or its
+annotations mid-resume. Dataset contents and external libraries are not
+globally fingerprinted merely by installing a component. Mask-generation providers are a separate preparation stage.
+
+### Adapt a mask provider
+
+Export `build_mask_provider(**options)` returning a callable
+`provider(pixels: PIL.Image.Image, caption: str)`. Return a same-size
+grayscale PIL image (mode L), or None if the source has no usable mask.
+The input is EXIF-oriented and the provider must not write to the source
+dataset. See the [alpha provider](../examples/custom_components/masks/custom_alpha_provider/implementation.py).
+Choose Automatic local mask provider in the dataset's mask controls.
+It is independent of Subject Boost and other mask methods.
+
+The worker creates a content-indexed mask cache in the job output, validates
+each mask and records the receipt in the checkpoint recipe. A skipped
+image uses uniform loss; if every image is skipped, preparation fails.
+A resumed job reuses verified masks; changed images, captions, provider
+files or mask bytes are rejected rather than silently regenerated.
+The v1 provider path uses the native external-mask integration for a flat
+ordinary image folder, batch-one BF16 Base MSE, without other mask sources
+or extra objectives. Other profiles need separate compatibility tests.
+
 ## Validation, resume, and limits
 
 An installed manifest supplies a content fingerprint for the code and
@@ -147,7 +196,7 @@ new job, rather than slipping new semantics into a resumed checkpoint.
 External libraries themselves are not hashed; pin and record their versions.
 
 API 1 is a conservative **ordinary BF16 MOSS Base adapter** path with standard
-non-fused optimization. The five component kinds can be tested alone
+non-fused optimization. The component kinds can be tested alone
 or together; additional objectives and hardware-specific profiles are not
 advertised as verified. The Toolkit does not claim downloaded implementations
 are safe, numerically correct or universally compatible.
@@ -186,3 +235,23 @@ A second three-update, 256px Base LoRA queue job on RTX 3090 selected all five
 examples together, paused, resumed, and exported successfully. Built-in job
 translations remained unchanged. This is a compatibility smoke test, not a
 claim that a custom objective improves image quality.
+
+### Verified data components
+
+A third three-update 256px Base LoRA queue job on RTX 3090 combined the
+five optimizer, schedule and objective components with all three data
+components. The normal editor/catalog discovered all eight, and the job
+paused, resumed and exported. CPU tests exercised the native dataset catalog,
+caption and crop planning and deterministic reconstruction. New augmentation
+or balancing algorithms can be investigated through the native data planner
+contract; there is not yet a separate universal augmentation hook.
+
+### Verified mask provider
+
+A separate three-update, 256px Base LoRA queue job on RTX 3090 used
+the example alpha mask provider with one partial-alpha image and one
+ordinary RGB image. Training used uniform loss for the unmatched image,
+paused after the first checkpoint, matched the generated mask after resume,
+completed all remaining updates, and exported the adapter.
+The CPU test also verifies unchanged mask cache reuse and rejects a changed
+source caption on resume.

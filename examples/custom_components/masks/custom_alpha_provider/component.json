@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "name": "custom_alpha_provider",
+  "kind": "mask",
+  "label": "Image alpha provider",
+  "description": "Read existing image alpha without inventing regions or changing the source. Skip opaque images.",
+  "fields": {}
+}

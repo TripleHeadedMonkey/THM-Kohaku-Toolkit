@@ -9,12 +9,15 @@ from pathlib import Path
 from skins.aitk_errors import UnsupportedSettings
 
 KINDS = {"optimizer": "optimizers", "scheduler": "schedulers",
-         "timestep": "timesteps", "weighting": "weightings", "loss": "losses"}
+         "timestep": "timesteps", "weighting": "weightings", "loss": "losses",
+         "caption": "captions", "dataset": "datasets", "planner": "planners", "mask": "masks"}
 NAME = re.compile(r"custom_[a-z][a-z0-9_]{0,47}\Z")
 FIELD = re.compile(r"[a-z][a-z0-9_]{0,47}\Z")
 RESERVED = {"component_sha256", "lr", "betas", "eps", "weight_decay", "device",
             "groups", "params", "mode", "start", "end", "warmup", "value",
-            "min_value", "init_value", "step_size", "fused", "name", "masked", "token_mse"}
+            "min_value", "init_value", "step_size", "fused", "name", "masked", "token_mse", "path", "txt_as", "template", "source",
+            "catalog", "geometry", "seed", "flip", "caption_variants", "text_len", "batching", "overlong",
+            "max_tokens", "max_samples", "batch_size", "balance", "reference_tokens"}
 
 def is_custom(name):
     return isinstance(name, str) and name.startswith("custom_")
@@ -39,6 +42,8 @@ def _value(field, spec, value):
         ok = type(value) in (int, float) and math.isfinite(value)
     elif kind == "boolean":
         ok = type(value) is bool
+    elif kind == "text":
+        ok = isinstance(value,str) and len(value)<=4096
     else:
         ok = isinstance(value, str) and value in spec["choices"]
     if not ok or ("min" in spec and value < spec["min"]) or ("max" in spec and value > spec["max"]):
@@ -76,7 +81,7 @@ def read_component(kind, name, *, root=None):
     for field, rule in fields.items():
         if (not isinstance(field,str) or not FIELD.fullmatch(field) or field in RESERVED or
                 not isinstance(rule,dict) or set(rule) - {"type","label","default","min","max","choices"} or
-                rule.get("type") not in ("number","integer","boolean","choice") or
+                rule.get("type") not in ("number","integer","boolean","choice","text") or
                 not isinstance(rule.get("label"),str) or "default" not in rule):
             raise UnsupportedSettings(f"Invalid manifest field: {field}")
         if rule["type"] == "choice":

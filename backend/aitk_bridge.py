@@ -9,6 +9,7 @@ from pathlib import Path
 from skins.timestep_config import TIMESTEP_FIELDS, timestep_settings
 from skins.aitk_errors import UnsupportedSettings
 from custom_components import is_custom, custom_settings
+from custom_data_components import apply_planner_component, selected_data_components
 from skins.aitk_validation_profile import (
     validation_profile,
 )
@@ -76,6 +77,7 @@ TRAIN_FIELDS = {'batch_size', 'bypass_guidance_embedding', 'steps', 'gradient_ac
                 'optimizer_params', 'unload_text_encoder', 'cache_text_embeddings',
                 'lr','unet_lr','text_encoder_lr', 'ema_config', 'eps', 'dtype', 'loss_type', 'max_grad_norm',
                 'loss_component_params','weighting_component','weighting_component_params',
+                'planner_component','planner_component_params',
                 'skip_first_sample', 'force_first_sample', 'disable_sampling',
                 'diff_output_preservation', 'diff_output_preservation_multiplier',
                 'diff_output_preservation_class', 'blank_prompt_preservation', 'blank_prompt_preservation_multiplier',
@@ -606,12 +608,35 @@ def inspect_job(job):
             alternate_resume=bool(resume_controls or resume_rate is not None or init_lora),
             trigger=trigger, priority_dataset_triggers=priority_dataset_triggers,
         )
+        from custom_mask_provider import policy as custom_mask_policy
+        try:
+            provider=custom_mask_policy(datasets,draft,training_features,
+                base=arch in ('moss_image','moss_image:base') and not edit_mode and not full_profile,
+                external_masks=external_masks_active,raw_train=raw_train)
+            if provider:
+                training_features["custom_mask_provider"]=provider
+                exact_resume=True
+        except (ValueError,OSError) as exc:
+            errors.append(str(exc))
+        custom_data=selected_data_components(raw_train,datasets)
+        apply_planner_component(raw_train,draft,errors)
+        if custom_data:
+            # Locally loaded Python modules are not spawn-picklable in v1.
+            # Default only absent workers; explicitly incompatible counts are refused.
+            draft.setdefault("NUM_WORKERS",0)
+            draft.setdefault("DATA_SCAN_WORKERS",1)
+            if draft.get("NUM_WORKERS")!=0 or draft.get("DATA_SCAN_WORKERS")!=1:
+                errors.append("Local data components need zero loader workers and one scan worker")
+            if not draft.get("CACHE_DIR") and draft.get("OUTPUT_DIR") and draft.get("RUN_NAME"):
+                draft["CACHE_DIR"]=str(Path(draft["OUTPUT_DIR"])/draft["RUN_NAME"]/"cache")
+            if draft.get("CAPTION_PRIORITY_SCHEDULE") or draft.get("GROUPED_CAPTION_VIEWS") or draft.get("KANDINSKY_UPSCALE"):
+                errors.append("Custom data components cannot yet be combined with grouped or priority captions or Kandinsky")
         custom_opt=is_custom(draft.get('OPTIMIZER'))
         custom_schedule=is_custom((draft.get('SCHEDULE') or {}).get('mode'))
         custom_sampler=is_custom(raw_train.get("timestep_type"))
         custom_loss=is_custom(raw_train.get("loss_type"))
         custom_weighting=is_custom(raw_train.get("weighting_component"))
-        if custom_opt or custom_schedule or custom_sampler or custom_loss or custom_weighting:
+        if custom_opt or custom_schedule or custom_sampler or custom_loss or custom_weighting or custom_data:
             # v1 exposes ordinary native non-fused adapters; other runtime
             # profiles must be deliberately verified, not silently rewritten.
             if (arch not in ('moss_image','moss_image:base') or edit_mode or full_profile
