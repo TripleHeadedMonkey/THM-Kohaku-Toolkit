@@ -1,4 +1,4 @@
-from unittest import TestCase, main
+from unittest import TestCase, TextTestRunner, defaultTestLoader
 
 from skins.aitk_schedule_config import schedule_settings
 
@@ -29,6 +29,11 @@ class ScheduleSettingsTests(TestCase):
         )
         self.assertEqual(problems, [])
         self.assertEqual(options, {'T_0': 6, 'T_mult': 2, 'eta_min': .0005})
+
+
+def main():
+    if not TextTestRunner().run(defaultTestLoader.loadTestsFromTestCase(ScheduleSettingsTests)).wasSuccessful():
+        raise AssertionError('Schedule settings regression')
 
 
 if __name__ == '__main__':
