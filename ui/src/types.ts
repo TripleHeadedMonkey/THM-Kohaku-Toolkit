@@ -175,6 +175,9 @@ export interface TrainConfig {
   gradient_checkpointing: boolean;
   noise_scheduler: string;
   timestep_type: string;
+  timestep_component_params?: Record<string, unknown>;
+  weighting_component?: string | null;
+  weighting_component_params?: Record<string, unknown>;
   kohaku_stock_timestep_weighting?: 'full_bell' | 'half_bell' | 'weighted' | null;
   next_sample_timesteps?: number;
   timestep_shift?: number;
@@ -215,7 +218,8 @@ export interface TrainConfig {
   blank_prompt_preservation?: boolean;
   blank_prompt_preservation_multiplier?: number;
   switch_boundary_every: number;
-  loss_type: 'mse' | 'mae' | 'pseudo_huber' | 'wavelet' | 'band' | 'stepped';
+  loss_type: 'mse' | 'mae' | 'pseudo_huber' | 'wavelet' | 'band' | 'stepped' | `custom_${string}`;
+  loss_component_params?: Record<string, unknown>;
   diffusion_feature_extractor_path?: string | null;
   diffusion_feature_extractor_weight?: number;
   moss_vgg16_features_path?: string;

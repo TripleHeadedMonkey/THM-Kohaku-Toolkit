@@ -1,0 +1,30 @@
+{
+  "api": 1,
+  "name": "custom_native_uniform",
+  "kind": "timestep",
+  "label": "Native uniform sampler adapter",
+  "description": "Kohaku UniformTimestep with manifest-defined bounds and shift.",
+  "fields": {
+    "low": {
+      "type": "number",
+      "label": "Minimum sigma",
+      "default": 0.05,
+      "min": 0.001,
+      "max": 1
+    },
+    "high": {
+      "type": "number",
+      "label": "Maximum sigma",
+      "default": 0.95,
+      "min": 0.001,
+      "max": 1
+    },
+    "shift": {
+      "type": "number",
+      "label": "Sigma shift",
+      "default": 1,
+      "min": 0.01,
+      "max": 100
+    }
+  }
+}

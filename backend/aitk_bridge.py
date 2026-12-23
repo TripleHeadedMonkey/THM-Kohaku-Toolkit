@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 from skins.timestep_config import TIMESTEP_FIELDS, timestep_settings
 from skins.aitk_errors import UnsupportedSettings
-from custom_components import is_custom
+from custom_components import is_custom, custom_settings
 from skins.aitk_validation_profile import (
     validation_profile,
 )
@@ -75,6 +75,7 @@ TRAIN_FIELDS = {'batch_size', 'bypass_guidance_embedding', 'steps', 'gradient_ac
                 'noise_scheduler', 'optimizer',
                 'optimizer_params', 'unload_text_encoder', 'cache_text_embeddings',
                 'lr','unet_lr','text_encoder_lr', 'ema_config', 'eps', 'dtype', 'loss_type', 'max_grad_norm',
+                'loss_component_params','weighting_component','weighting_component_params',
                 'skip_first_sample', 'force_first_sample', 'disable_sampling',
                 'diff_output_preservation', 'diff_output_preservation_multiplier',
                 'diff_output_preservation_class', 'blank_prompt_preservation', 'blank_prompt_preservation_multiplier',
@@ -109,6 +110,19 @@ def translate_train(train):
     optimizer_problems(optimizer, opt, problems)
     if train.get('noise_scheduler') != 'flowmatch': problems.append('noise_scheduler must be flowmatch')
     timestep = timestep_settings(train, problems)
+    weighting=train.get("weighting_component")
+    if weighting is not None:
+        if not is_custom(weighting):
+            problems.append("Choose a custom weighting component or leave it unset")
+        elif timestep.get("WEIGHTING") not in (None,"none"):
+            problems.append("Custom weighting cannot be combined with a built-in weighting")
+        else:
+            try:
+                timestep["WEIGHTING"]={"name":weighting,**custom_settings("weighting",weighting,train.get("weighting_component_params") or {})}
+            except UnsupportedSettings as exc:
+                problems.append(str(exc))
+    elif train.get("weighting_component_params"):
+        problems.append("Custom weighting settings require a selected weighting")
     if type(train.get('train_unet')) is not bool or type(train.get('train_text_encoder', False)) is not bool:
         problems.append('train_unet and train_text_encoder must be booleans')
     if not train.get('train_unet') and not train.get('train_text_encoder', False):
@@ -125,7 +139,18 @@ def translate_train(train):
     raw_dtype=train.get('dtype','bf16')
     precision={'bfloat16':'bf16','float16':'fp16'}.get(raw_dtype,raw_dtype) if isinstance(raw_dtype,str) else raw_dtype
     if precision not in ('bf16','fp16'): problems.append('Training dtype must be bf16 or fp16')
-    if train.get('loss_type', 'mse') not in ('mse', 'mae', 'pseudo_huber','wavelet','band','stepped'): problems.append('Loss type is not mapped')
+    loss_type=train.get('loss_type','mse')
+    custom_loss_options=None
+    if is_custom(loss_type):
+        try:
+            custom_loss_options=custom_settings("loss",loss_type,train.get("loss_component_params") or {})
+        except UnsupportedSettings as exc:
+            problems.append(str(exc))
+    else:
+        if loss_type not in ('mse','mae','pseudo_huber','wavelet','band','stepped'):
+            problems.append('Loss type is not mapped')
+        if train.get("loss_component_params"):
+            problems.append("Custom loss settings require a selected custom loss")
     dop = train.get('diff_output_preservation', False)
     dop_weight = train.get('diff_output_preservation_multiplier', 1.0)
     if dop and (type(dop_weight) not in (int, float) or not math.isfinite(dop_weight) or dop_weight <= 0):
@@ -206,7 +231,8 @@ def translate_train(train):
         'MEMORY_PROFILE': 'manual',
         'CHECKPOINT': 'block' if train.get('gradient_checkpointing', False) else 'none',
         'PRECISION': precision,
-        'LOSS': {'mae':'l1','pseudo_huber':'aitk_pseudo_huber','wavelet':'mse','band':'mse','stepped':'mse'}.get(train.get('loss_type'),'mse'),
+        'LOSS': loss_type if custom_loss_options is not None else {'mae':'l1','pseudo_huber':'aitk_pseudo_huber','wavelet':'mse','band':'mse','stepped':'mse'}.get(train.get('loss_type'),'mse'),
+        **({'LOSS_KWARGS':custom_loss_options} if custom_loss_options is not None else {}),
     }
 
 
@@ -582,17 +608,21 @@ def inspect_job(job):
         )
         custom_opt=is_custom(draft.get('OPTIMIZER'))
         custom_schedule=is_custom((draft.get('SCHEDULE') or {}).get('mode'))
-        if custom_opt or custom_schedule:
+        custom_sampler=is_custom(raw_train.get("timestep_type"))
+        custom_loss=is_custom(raw_train.get("loss_type"))
+        custom_weighting=is_custom(raw_train.get("weighting_component"))
+        if custom_opt or custom_schedule or custom_sampler or custom_loss or custom_weighting:
             # v1 exposes ordinary native non-fused adapters; other runtime
             # profiles must be deliberately verified, not silently rewritten.
             if (arch not in ('moss_image','moss_image:base') or edit_mode or full_profile
                     or draft.get('PRECISION')!='bf16' or draft.get('TRAIN_QWEN_TEXT')
                     or draft.get('FUSED_STEP') or (raw_train.get('optimizer_params') or {}).get('fused')
-                    or draft.get('OPTIM_STATE') not in (None,'gpu') or raw_train.get('loss_type','mse')!='mse'
+                    or draft.get('OPTIM_STATE') not in (None,'gpu') or (not custom_loss and raw_train.get('loss_type','mse')!='mse')
+                    or draft.get('CLEAN_END_SHARE') or any(raw_train.get(k) for k in ('t0_loss_target','target_norm_std','do_fft_loss','diffusion_feature_extractor_path','do_cfg','inverted_mask_prior'))
                     or any(draft.get(k) for k in ('MASKED_TRAINING','ELEMENT_BOOST','DOP_ENABLED',
                          'SDA_ENABLED','BLANK_PRESERVE_WEIGHT','DISTILL_WEIGHT','POSITIVE_CONTRAST_ENABLED'))
                     or training_features.get('scheduled_updates') or training_features.get('subject_boost')):
-                errors.append('Custom optimizer/scheduler v1 requires ordinary BF16 Base adapter training without additional objectives or in-backward updates')
+                errors.append('Custom components v1 require ordinary BF16 Base adapter training without additional objectives or in-backward updates')
             exact_resume=True
         exact_resume = exact_resume or feature_exact_resume
         errors.extend(feature_errors)

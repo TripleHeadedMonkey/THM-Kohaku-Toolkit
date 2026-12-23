@@ -1,4 +1,4 @@
-# Local optimizer and learning-rate scheduler extensions
+# Local training component extensions
 
 Use the native Kohaku implementation first. The Toolkit already adapts Kohaku's
 optimizer registry and AnySchedule integration. A local component is useful when
@@ -23,7 +23,7 @@ built-in algorithm into a plugin.
 1. Install or obtain the implementation you want to adapt. Review it and its
    dependencies; executable Python has the privileges of your account.
 2. In the Toolkit checkout, copy one of the [example folders](../examples/custom_components/)
-   into `custom_components/optimizers/` or `custom_components/schedulers/`.
+   into the corresponding folder under `custom_components/` (optimizers, schedulers, timesteps, weightings, or losses).
    Each component is a folder named `custom_<id>`, containing just
    `component.json` and `implementation.py`. You can set the host environment
    variable `KOHAKU_CUSTOM_COMPONENTS` to an absolute alternative root.
@@ -58,7 +58,7 @@ Example optimizer descriptor:
 }
 ```
 
-The folder and name must match. Kinds are `optimizer` and `scheduler`.
+The folder and name must match. Kinds are `optimizer`, `scheduler`, `timestep`, `weighting`, and `loss`.
 `state_bytes` is the optimizer-state byte estimate per trainable parameter;
 schedulers omit it. A parameter has a label, type (`boolean`, `integer`,
 `number` or `choice`) and default, with optional numeric `min`/`max`
@@ -109,6 +109,33 @@ convert the formula to a factor. A stateful scheduler that relies on a
 different lifecycle needs an explicit adapter and a resume test, not a blind
 copy of its class.
 
+## Adapt timestep samplers, weighting and losses
+
+All three use the same two-file manifest contract and selected-component loading
+as optimizers and learning-rate schedulers. The core passes the native Kohaku
+arguments; keep the original algorithms wherever possible. In the pinned
+trainer, see `src/kohakumoss/diffusion/timestep/` and
+`src/kohakumoss/diffusion/objective/`.
+
+| Kind | Python export | Native contract |
+| --- | --- | --- |
+| `timestep` | `build_sampler(**options)` | Return a sampler with `sample(batch, generator, step)` returning one sigma per sample. Use the supplied RNG, keep values in the valid sigma interval, and do not store hidden uncheckpointed state. |
+| `weighting` | `build_weighting(**options)` | Return a callable `weighting(sigma, weight)` returning per-sample weights, preserving the input's shape/device and the data weights. |
+| `loss` | `build_loss(token_mse, masked, **options)` | Return a callable `loss(pred, target, seg, weight, mask)` giving the differentiable FP32 **sum**, not an already-averaged batch loss. The trainer owns normalization. |
+
+See the [native uniform sampler](../examples/custom_components/timesteps/custom_native_uniform/implementation.py),
+[native weighting blend](../examples/custom_components/weightings/custom_sigma_blend/implementation.py),
+and [native Huber adapter](../examples/custom_components/losses/custom_native_huber/implementation.py).
+Use the Timestep Type, Base timestep loss weighting and Loss Type selectors.
+Custom samplers declare their own bias and range settings; built-in dynamic shift
+and stock weighting profiles must not be combined accidentally. The custom
+weighting slot is independent of the sampler and the loss.
+
+Optionally export `validate_options(**options)` for cross-field constraints
+before construction (e.g. requiring a sampler's minimum sigma below its maximum).
+Keep validation side-effect-free. A stateful sampler or objective needs a
+separate explicit checkpoint integration before it can be supported.
+
 ## Validation, resume, and limits
 
 An installed manifest supplies a content fingerprint for the code and
@@ -120,7 +147,7 @@ new job, rather than slipping new semantics into a resumed checkpoint.
 External libraries themselves are not hashed; pin and record their versions.
 
 API 1 is a conservative **ordinary BF16 MOSS Base adapter** path with standard
-non-fused optimization. Custom optimizer and scheduler can be tested alone
+non-fused optimization. The five component kinds can be tested alone
 or together; additional objectives and hardware-specific profiles are not
 advertised as verified. The Toolkit does not claim downloaded implementations
 are safe, numerically correct or universally compatible.
@@ -148,3 +175,14 @@ update, resumed at the second, followed the expected linear rate
 (6.667e-5, 8.333e-5, 1e-4), and produced a ComfyUI adapter. The CPU smoke test
 compares a resumed update with an uninterrupted update exactly. This verifies
 the v1 integration contract for these examples, not every possible component.
+
+
+### Verified objective components
+
+The three objective examples were discovered using the same manifest catalog.
+The CPU proof exercises deterministic sampler RNG continuation, per-sample
+weighting, a finite differentiable loss, and independent component settings.
+A second three-update, 256px Base LoRA queue job on RTX 3090 selected all five
+examples together, paused, resumed, and exported successfully. Built-in job
+translations remained unchanged. This is a compatibility smoke test, not a
+claim that a custom objective improves image quality.

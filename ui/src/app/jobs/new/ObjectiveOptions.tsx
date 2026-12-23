@@ -1,5 +1,6 @@
 import { Checkbox, FormGroup, NumberInput, SelectInput, TextInput } from '@/components/formInputs';
 import type { JobConfig } from '@/types';
+import { CustomComponentFields, isCustomComponent, useCustomComponents } from './CustomComponentOptions';
 
 type Props = {
   process: JobConfig['config']['process'][number];
@@ -9,13 +10,20 @@ type Props = {
 };
 
 export default function ObjectiveOptions({ process: mossProcess, setJobConfig, isMoss, officialMossEdit }: Props) {
+  const custom=useCustomComponents('loss',mossProcess.train.loss_type);
   return (
     <>
       <SelectInput
         label="Loss Type"
         className="pt-2"
         value={mossProcess.train.loss_type}
-        onChange={value => setJobConfig(value, 'config.process[0].train.loss_type')}
+        onChange={value => {
+          if (value!==mossProcess.train.loss_type && (isCustomComponent(value)||isCustomComponent(mossProcess.train.loss_type))) {
+            const selected=custom.components.find(c=>c.name===value);
+            setJobConfig(selected ? {component_sha256:selected.sha256} : {},'config.process[0].train.loss_component_params');
+          }
+          setJobConfig(value, 'config.process[0].train.loss_type');
+        }}
         options={[
           { value: 'mse', label: 'Mean Squared Error' },
           { value: 'mae', label: 'Mean Absolute Error' },
@@ -23,8 +31,11 @@ export default function ObjectiveOptions({ process: mossProcess, setJobConfig, i
           { value: 'wavelet', label: 'Wavelet' },
           { value: 'band', label: 'Frequency Band' },
           { value: 'stepped', label: 'Stepped Recovery' },
+          ...custom.options,
         ]}
       />
+      <CustomComponentFields component={custom.component} selected={mossProcess.train.loss_type} errors={custom.errors} refresh={custom.refresh}
+        values={mossProcess.train.loss_component_params ?? {}} onChange={(name,value) => setJobConfig(value,'config.process[0].train.loss_component_params.'+name)} />
       {isMoss && !officialMossEdit && mossProcess.network?.type !== 'full' && (
         <FormGroup label="Training guidance (CFG)" className="pt-2">
           <Checkbox label="Use classifier-free guidance during training"

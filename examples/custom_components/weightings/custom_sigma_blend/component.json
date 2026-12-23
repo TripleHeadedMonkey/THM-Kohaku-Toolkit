@@ -1,0 +1,16 @@
+{
+  "api": 1,
+  "name": "custom_sigma_blend",
+  "kind": "weighting",
+  "label": "Native x0 weighting blend",
+  "description": "Blend ordinary and Kohaku x0 weighting without reimplementing either.",
+  "fields": {
+    "strength": {
+      "type": "number",
+      "label": "X0 weighting mix",
+      "default": 0.5,
+      "min": 0,
+      "max": 1
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "api": 1,
+  "name": "custom_native_huber",
+  "kind": "loss",
+  "label": "Native Huber adapter",
+  "description": "Expose Kohaku's existing Huber loss and its delta.",
+  "fields": {
+    "delta": {
+      "type": "number",
+      "label": "Huber delta",
+      "default": 0.5,
+      "min": 0.0001,
+      "max": 10
+    }
+  }
+}

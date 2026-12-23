@@ -8,12 +8,13 @@ from pathlib import Path
 
 from skins.aitk_errors import UnsupportedSettings
 
-KINDS = {"optimizer": "optimizers", "scheduler": "schedulers"}
+KINDS = {"optimizer": "optimizers", "scheduler": "schedulers",
+         "timestep": "timesteps", "weighting": "weightings", "loss": "losses"}
 NAME = re.compile(r"custom_[a-z][a-z0-9_]{0,47}\Z")
 FIELD = re.compile(r"[a-z][a-z0-9_]{0,47}\Z")
 RESERVED = {"component_sha256", "lr", "betas", "eps", "weight_decay", "device",
             "groups", "params", "mode", "start", "end", "warmup", "value",
-            "min_value", "init_value", "step_size", "fused"}
+            "min_value", "init_value", "step_size", "fused", "name", "masked", "token_mse"}
 
 def is_custom(name):
     return isinstance(name, str) and name.startswith("custom_")
@@ -68,7 +69,7 @@ def read_component(kind, name, *, root=None):
         if type(spec.get("state_bytes")) is not int or not 0 <= spec["state_bytes"] <= 64:
             raise UnsupportedSettings(f"{name} needs state_bytes between 0 and 64")
     elif "state_bytes" in spec:
-        raise UnsupportedSettings("Scheduler manifests do not have state_bytes")
+        raise UnsupportedSettings("Only optimizer manifests have state_bytes")
     fields = spec.get("fields")
     if not isinstance(fields, dict) or len(fields) > 32:
         raise UnsupportedSettings("Custom fields must be an object of at most 32 entries")

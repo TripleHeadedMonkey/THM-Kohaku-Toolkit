@@ -18,16 +18,28 @@ def _selected(kind, name, options):
         raise UnsupportedSettings(f"Custom {kind} {name} changed or its options differ; inspect the job again")
     return spec,code,source
 
+def _validate_module(module,name,options):
+    validator=getattr(module,"validate_options",None)
+    if validator is not None:
+        if not callable(validator):
+            raise UnsupportedSettings(f"{name} validate_options must be callable")
+        try:
+            validator(**{k:v for k,v in options.items() if k!="component_sha256"})
+        except (ValueError,TypeError) as exc:
+            raise UnsupportedSettings(f"{name}: {exc}") from exc
+
+
 def _implementation(kind,name,options,registry_names):
     spec,code,source = _selected(kind,name,options)
     key=(kind,name)
+    module_name=f"_thm_component_{kind}_{name}_{spec['sha256'][:12]}"
     if key in _LOADED:
         if _LOADED[key]!=spec["sha256"]:
             raise UnsupportedSettings(f"{name} changed; restart the worker")
+        _validate_module(sys.modules[module_name],name,options)
         return None,spec
     if name in registry_names:
         raise UnsupportedSettings(f"Custom component name collides with an existing {kind}: {name}")
-    module_name=f"_thm_component_{kind}_{name}_{spec['sha256'][:12]}"
     module=types.ModuleType(module_name)
     module.__file__=str(source)
     sys.modules[module_name]=module
@@ -36,9 +48,11 @@ def _implementation(kind,name,options,registry_names):
     except Exception as exc:
         sys.modules.pop(module_name,None)
         raise UnsupportedSettings(f"Cannot load {name}: {exc}") from exc
+    _validate_module(module,name,options)
     return module,spec
 
 def register_selected(settings):
+    register_objectives(settings)
     optimizer=settings.get("OPTIMIZER")
     if is_custom(optimizer):
         from kohakumoss.training.optim.optimizers.factory import OPTIMIZERS, STATE_BYTES
@@ -81,3 +95,42 @@ def register_selected(settings):
                     return super()._sub_init(**options)
             register_scheduler(name)(VerifiedScheduler)
             _LOADED[("scheduler",name)]=spec["sha256"]
+
+
+def _register_factory(kind, name, options, registry, export, injected=()):
+    module,spec=_implementation(kind,name,options,registry.names())
+    if module is None:
+        return
+    factory=getattr(module,export,None)
+    if not callable(factory):
+        raise UnsupportedSettings(f"{name} must export {export}")
+    def verified(component_sha256=None,**kwargs):
+        native={k:v for k,v in kwargs.items() if k in injected}
+        fields={k:v for k,v in kwargs.items() if k not in injected}
+        resolved=custom_settings(kind,name,fields)
+        if component_sha256!=spec["sha256"] or resolved["component_sha256"]!=component_sha256:
+            raise UnsupportedSettings(f"Selected custom {kind} changed before construction")
+        result=factory(**native,**fields)
+        if kind=="timestep":
+            if not callable(getattr(result,"sample",None)):
+                raise UnsupportedSettings(f"{name} must return a sampler with sample(batch,generator,step)")
+        elif not callable(result):
+            raise UnsupportedSettings(f"{name} must return a callable {kind}")
+        return result
+    registry.add(name,verified)
+    _LOADED[(kind,name)]=spec["sha256"]
+
+
+def register_objectives(settings):
+    timestep=settings.get("TIMESTEP")
+    if is_custom(timestep):
+        from kohakumoss.diffusion.timestep import TIMESTEPS
+        _register_factory("timestep",timestep,settings.get("TIMESTEP_KWARGS"),TIMESTEPS,"build_sampler")
+    loss=settings.get("LOSS")
+    if is_custom(loss):
+        from kohakumoss.diffusion.objective import LOSSES
+        _register_factory("loss",loss,settings.get("LOSS_KWARGS"),LOSSES,"build_loss",("token_mse","masked"))
+    weighting=settings.get("WEIGHTING")
+    if isinstance(weighting,dict) and is_custom(weighting.get("name")):
+        from kohakumoss.diffusion.objective import WEIGHTINGS
+        _register_factory("weighting",weighting["name"],{k:v for k,v in weighting.items() if k!="name"},WEIGHTINGS,"build_weighting")

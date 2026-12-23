@@ -26,3 +26,9 @@ kohaku_host_settings.json
 !/custom_components/optimizers/README.md
 /custom_components/schedulers/*
 !/custom_components/schedulers/README.md
+/custom_components/timesteps/*
+!/custom_components/timesteps/README.md
+/custom_components/weightings/*
+!/custom_components/weightings/README.md
+/custom_components/losses/*
+!/custom_components/losses/README.md

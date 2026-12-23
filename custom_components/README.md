@@ -1,7 +1,7 @@
 # Local training components
 
-Place reviewed, trusted components in `optimizers/<custom_name>/` or
-`schedulers/<custom_name>/` here. Each needs `component.json` and
+Place reviewed, trusted components in `optimizers/`, `schedulers/`,
+`timesteps/`, `weightings/` or `losses/` here (one `custom_<id>` folder each). Each needs `component.json` and
 `implementation.py`. Refresh the editor to discover them. See
 [the extension guide](../docs/CUSTOM_COMPONENTS.md).
 

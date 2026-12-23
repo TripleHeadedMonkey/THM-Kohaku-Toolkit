@@ -1,5 +1,6 @@
 import { Checkbox, NumberInput, SelectInput } from '@/components/formInputs';
 import type { JobConfig } from '@/types';
+import { CustomComponentFields, isCustomComponent, useCustomComponents } from './CustomComponentOptions';
 
 type Props = {
   process: JobConfig['config']['process'][number];
@@ -11,6 +12,8 @@ export default function TimestepOptions({ process: mossProcess, setJobConfig, di
   isMoss: boolean;
   officialMossEdit: boolean;
 }) {
+  const sampler=useCustomComponents("timestep",mossProcess.train.timestep_type);
+  const weighting=useCustomComponents("weighting",mossProcess.train.weighting_component);
   return (
     <>
       {disableSections.includes('train.timestep_type') ? null : (
@@ -18,7 +21,14 @@ export default function TimestepOptions({ process: mossProcess, setJobConfig, di
           label="Timestep Type"
           value={mossProcess.train.timestep_type}
           disabled={disableSections.includes('train.timestep_type') || false}
-          onChange={value => setJobConfig(value, 'config.process[0].train.timestep_type')}
+          onChange={value => {
+            if (value!==mossProcess.train.timestep_type &&
+                (isCustomComponent(value)||isCustomComponent(mossProcess.train.timestep_type))) {
+              const selected=sampler.components.find(c=>c.name===value);
+              setJobConfig(selected ? {component_sha256:selected.sha256} : {}, 'config.process[0].train.timestep_component_params');
+            }
+            setJobConfig(value, 'config.process[0].train.timestep_type');
+          }}
           options={[
             { value: 'sigmoid', label: 'Sigmoid' },
             { value: 'linear', label: 'Linear' },
@@ -30,23 +40,42 @@ export default function TimestepOptions({ process: mossProcess, setJobConfig, di
             { value: 'four_step', label: 'Four Steps' },
             { value: 'eight_step', label: 'Eight Steps' },
             { value: 'next_sample', label: 'Next Sample' },
+            ...sampler.options,
           ]}
         />
       )}
+      {!disableSections.includes('train.timestep_type') && <CustomComponentFields component={sampler.component} selected={mossProcess.train.timestep_type} errors={sampler.errors} refresh={sampler.refresh}
+        values={mossProcess.train.timestep_component_params ?? {}} onChange={(name,value) => setJobConfig(value,'config.process[0].train.timestep_component_params.'+name)} />}
       {isMoss && !officialMossEdit && mossProcess.network?.type !== 'full' &&
-        (['linear', 'weighted'].includes(mossProcess.train.timestep_type) || !!mossProcess.train.kohaku_stock_timestep_weighting) && (
+        (['linear', 'weighted'].includes(mossProcess.train.timestep_type) || !!mossProcess.train.kohaku_stock_timestep_weighting || weighting.options.length>0) && (
           <SelectInput label="Base timestep loss weighting"
-            value={mossProcess.train.kohaku_stock_timestep_weighting ?? 'default'}
-            onChange={value => setJobConfig(value === 'default' ? null : value, 'config.process[0].train.kohaku_stock_timestep_weighting')}
+            value={mossProcess.train.weighting_component ?? mossProcess.train.kohaku_stock_timestep_weighting ?? 'default'}
+            onChange={value => {
+              if (isCustomComponent(value)) {
+                const selected=weighting.components.find(c=>c.name===value);
+                setJobConfig(null,'config.process[0].train.kohaku_stock_timestep_weighting');
+                setJobConfig(value,'config.process[0].train.weighting_component');
+                setJobConfig(selected ? {component_sha256:selected.sha256} : {},'config.process[0].train.weighting_component_params');
+              } else {
+                if (mossProcess.train.weighting_component) {
+                  setJobConfig(null,'config.process[0].train.weighting_component');
+                  setJobConfig({},'config.process[0].train.weighting_component_params');
+                }
+                setJobConfig(value === 'default' ? null : value, 'config.process[0].train.kohaku_stock_timestep_weighting');
+              }
+            }}
             options={[
               { value: 'default', label: 'Default (keep current behavior)' },
               ...(mossProcess.train.timestep_type === 'linear' ? [
                 { value: 'full_bell', label: 'Full bell' },
                 { value: 'half_bell', label: 'Half bell' },
               ] : []),
-              { value: 'weighted', label: 'Stock Weighted table' },
+              ...(['linear','weighted'].includes(mossProcess.train.timestep_type)||mossProcess.train.kohaku_stock_timestep_weighting ? [{ value: 'weighted', label: 'Stock Weighted table' }] : []),
+              ...weighting.options,
             ]}
           />)}
+      {isMoss && !officialMossEdit && mossProcess.network?.type !== 'full' && <CustomComponentFields component={weighting.component} selected={mossProcess.train.weighting_component} errors={weighting.errors} refresh={weighting.refresh}
+        values={mossProcess.train.weighting_component_params ?? {}} onChange={(name,value) => setJobConfig(value,'config.process[0].train.weighting_component_params.'+name)} />}
       {mossProcess.train.timestep_type === 'next_sample' &&
         <NumberInput label="Next-sample grid levels" min={3} max={64}
           value={mossProcess.train.next_sample_timesteps ?? 8}
@@ -77,7 +106,7 @@ export default function TimestepOptions({ process: mossProcess, setJobConfig, di
         />}
         </>
       )}
-      <SelectInput
+      {!isCustomComponent(mossProcess.train.timestep_type) && <SelectInput
         label="Timestep Bias"
         className="pt-2"
         value={mossProcess.train.content_or_style}
@@ -87,7 +116,7 @@ export default function TimestepOptions({ process: mossProcess, setJobConfig, di
           { value: 'content', label: 'High Noise' },
           { value: 'style', label: 'Low Noise' },
         ]}
-      />
+      />}
     </>
   );
 }

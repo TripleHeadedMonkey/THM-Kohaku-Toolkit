@@ -1,5 +1,7 @@
 """Translate timestep settings at the Toolkit boundary without loading the trainer."""
 import math
+from custom_components import is_custom, custom_settings
+from skins.aitk_errors import UnsupportedSettings
 
 TIMESTEP_FIELDS = {
     'timestep_type', 'timestep_shift', 'timestep_dynamic_shift',
@@ -7,7 +9,7 @@ TIMESTEP_FIELDS = {
     'dynamic_shift_base', 'dynamic_shift_max', 'content_or_style',
     'num_train_timesteps', 'min_noise_steps', 'max_noise_steps', 'first_timestep_chance',
     'linear_timesteps', 'linear_timesteps2', 'kohaku_stock_timestep_weighting',
-    'next_sample_timesteps',
+    'next_sample_timesteps', 'timestep_component_params',
 }
 
 
@@ -15,6 +17,17 @@ def timestep_settings(train, problems):
     """Return native sampler kwargs, or append errors without guessing a fallback."""
     prior_errors = len(problems)
     timetype=train.get('timestep_type')
+    if is_custom(timetype):
+        if train.get('timestep_dynamic_shift') or train.get('kohaku_stock_timestep_weighting') or train.get('linear_timesteps2'):
+            problems.append('Custom sampler uses its own settings; disable built-in dynamic shift and stock weighting')
+            return {}
+        try:
+            return {"TIMESTEP":timetype,"TIMESTEP_KWARGS":custom_settings("timestep",timetype,train.get("timestep_component_params") or {})}
+        except UnsupportedSettings as exc:
+            problems.append(str(exc))
+            return {}
+    if train.get("timestep_component_params"):
+        problems.append("Custom sampler settings require a selected custom sampler")
     fixed=('one_step','two_step','four_step','eight_step')
     if timetype not in ('sigmoid','linear','shift','weighted','lognorm_blend','next_sample',*fixed):
         problems.append('This timestep type is not yet mapped')
