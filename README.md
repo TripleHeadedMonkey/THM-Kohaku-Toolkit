@@ -27,7 +27,9 @@ Run `python -B kohaku_workflows.py guide` or point an agent at the [repo skills]
 
 ## Why I built this
 
-I’ve been a fan of LyCORIS and KohakuBlueLeaf’s training code for a long time. When I heard he was working on modular training scripts people could build on, I wanted to see what people could do with them. I wasn’t focused on training for a while, but MOSS-Image brought me back. To me, it’s the best image model we’ve had in a long time, and Kohaku’s MOSS trainer gave me something worth building on.
+My interest in these training ideas goes back to SDXL. I’ve been a fan of LyCORIS and KohakuBlueLeaf’s training code since then. When I heard he was working on modular training scripts people could build on, I wanted to see what people could do with them. I wasn’t focused on training for a while, but MOSS-Image brought me back. To me, it’s the best image model we’ve had in a long time, and Kohaku’s MOSS trainer gave me something worth building on.
+
+Back in the SDXL days, I didn’t have coding agents to help turn a training idea into a tool I could use. Now I can bring an idea from hands-on training, build a first version with an agent, then run it and see what actually works.
 
 I wanted a place to try ideas without starting over every time: change how a caption is used, apply a loss to one part of an image, or adjust conditioning as training progresses. That’s why the controls are modular. I can run a job by hand, work through it with an agent, or hand off the parts that need more help. The aim is to get each promising idea far enough along that someone else can try it, see what works, and build on it.
 
